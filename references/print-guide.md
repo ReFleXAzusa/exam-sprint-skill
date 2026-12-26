@@ -34,7 +34,7 @@ python scripts/print_notes.py templates/study-pack.md -o .exam-sprint/preview/st
 ## 输入的三份文件
 
 - 公开题面参考 [A-v1-print.json](../examples/A-v1-print.json)。`exam` 用 1–32 位英数字、短横线或下划线，首位为英数字。
-  `title` 是短标题，`minutes` 是总时长，`instructions` 放考试须知。`questions` 按发卷顺序排列，
+  `title` 是短标题，`minutes` 是总时长，`instructions` 放考试须知，可选 `lang`（`zh` 或 `en`，省略时按正文是否含中文自动识别，也可用 `--lang` 覆盖）。`questions` 按发卷顺序排列，
   每题只含 `id`、`title`、`minutes`、`body`、`lines`。标题不得透露解法。选项与案例原文在 body 中按换行分隔。
   时间用正整数分钟，所有题的建议时间相加等于总时长。答题横线 1–100 行，短答建议 3–5 行，计算 7–10 行，论述按预计篇幅增加。
 - 私有[冻结表](../examples/A-v1.json)沿用验分格式，题号、各点上限、题分和总分必须平衡。

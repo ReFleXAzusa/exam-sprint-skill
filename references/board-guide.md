@@ -18,6 +18,7 @@
 | 字段 | 数据约定 |
 |---|---|
 | `course` | 课程名，不包含学生身份 |
+| `lang` | 可选界面语言 `zh` 或 `en`；省略时按课程/考点文本自动识别，也可用 `--lang` 覆盖 |
 | `demo` | 真实数据为 false，体验数据为 true，后者显示虚构标签 |
 | `topics` | 按大纲顺序列出唯一的 id、name |
 | `papers` | 每卷有唯一 id、source 文件名、complete 布尔值和 questions。每题含卷内唯一 id、topic 主题号、points 正分值或 null、loc 页码或行号 |

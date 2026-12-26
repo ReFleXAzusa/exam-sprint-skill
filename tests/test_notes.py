@@ -200,3 +200,32 @@ class NotesTests(unittest.TestCase):
             self.assertNotEqual(res_run.returncode, 0)
             self.assertNotIn("Traceback", res_run.stderr)
             self.assertIn("requirements.txt", res_run.stderr)
+
+    def test_english_intake_parity_and_lang_attr(self):
+        blocked = [
+            "| Exam Date | Target Score | Daily Study Time |\n|---|---|---|\n| ____ | ____ | ____ |",
+            "| Item | Value |\n|---|---|\n| Exam Date | ____ |",
+            "When is your exam?",
+            "How many minutes can you study each evening?",
+            "Could you upload the Chapter 3 slides?",
+            "Reply example: 60 min/day, integrals weakest.",
+        ]
+        for snippet in blocked:
+            with self.subTest(blocked=snippet[:35]):
+                with self.assertRaisesRegex(ValueError, "chat reply"):
+                    render("# Diagnosis\n\nChapter 3 is missing.\n\n" + snippet)
+
+        allowed = (
+            "# Calculus I Diagnostic Report\n\n"
+            "- Missing material: Chapter 3 infinite series notes.\n"
+            "- Materials needed: Chapter 3 worked examples.\n\n"
+            "Fill in the missing derivatives in the table below.\n\n"
+            "| Parameter | Confirmed | Notes |\n|---|---|---|\n"
+            "| Exam Date | 2026-06-20 | — |\n"
+            "| Target Score | 85/100 | — |\n\n"
+            "| Name | Student ID | Score |\n|---|---|---|\n| ____ | ____ | ____ |\n"
+        )
+        html = render(allowed)
+        self.assertIn('<html lang="en">', html)
+        self.assertIn("Missing material: Chapter 3 infinite series notes.", html)
+        self.assertIn("Fill in the missing derivatives in the table below.", html)

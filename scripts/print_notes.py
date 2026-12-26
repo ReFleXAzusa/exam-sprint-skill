@@ -25,7 +25,9 @@ INTAKE_ERROR = (
 
 _INTAKE_LINE_START_RE = re.compile(
     r"(?:(?:还需|尚需|需要|待)?补充(?:的)?(?:个人)?信息(?:[：:（(\s]|$)|"
-    r"请你填写$|请您填写$|回复示例(?:[：:（(\s]|$))",
+    r"请你填写$|请您填写$|回复示例(?:[：:（(\s]|$)|"
+    r"(?:reply example|sample reply|example reply|reply in chat|information to confirm|"
+    r"missing information to confirm|details needed from you)(?:[:(\s]|$))",
     re.IGNORECASE,
 )
 
@@ -37,8 +39,10 @@ _INTAKE_SEARCH_RE = re.compile(
     r"(?:能|可以|能否|方便)(?:补发|补充|上传|发一下|发我|提供)[^。！？\n]{0,16}(?:讲义|课件|大纲|笔记|真题|资料|材料|信息|日期|时间)(?:吗|么)?[？?]|"
     r"(?:可以直接回复|请直接回复|请按以下格式回复|等你回复|待你确认|请在聊天中回复)|"
     r"\b(?:student intake questionnaire|information needed from you|questions for you)\b|"
-    r"\b(?:what is|when is|please\s+(?:provide|share|confirm|tell me|reply with))\s+your\s+"
-    r"(?:exam date|target score|target grade|available (?:time|minutes)|daily (?:study )?time|study time|weak (?:topics|chapters|areas)|missing (?:notes|slides|materials|syllabus))\b|"
+    r"\b(?:what(?:'s| is| are)|when is|please\s+(?:provide|share|confirm|tell me|reply with|let me know))\s+your\s+"
+    r"(?:exam date|exam\b|target score|target grade|available (?:study )?(?:time|minutes)|daily (?:study )?(?:time|minutes)|study (?:time|budget)|weak(?:est)? (?:topics?|chapters?|areas?)|missing (?:notes|slides|materials|syllabus))\b|"
+    r"\bhow many\s+(?:minutes|hours|days)\s+(?:do you have|can you study)\b|"
+    r"\b(?:could|can)\s+you\s+(?:please\s+)?(?:upload|share|send|attach|provide)\b[^.!?\n]{0,30}\b(?:slides|notes|syllabus|lecture|chapter|materials|past papers|exam date|target score)\b|"
     r"\bplease\s+(?:upload|send|attach)\s+(?:the\s+)?(?:missing\s+)?(?:chapter\s+\w+\s+)?(?:slides|notes|syllabus|lecture\s+notes|past\s+papers)\b|"
     r"\bbefore we (?:start|proceed|build a plan),?\s*please\s+(?:share|provide|tell me)\b)",
     re.IGNORECASE,
@@ -47,8 +51,8 @@ _INTAKE_SEARCH_RE = re.compile(
 _INTAKE_FIELD_RE = re.compile(
     r"(?:考试日期|考试时间|考试倒计时|距离考试|目标分|目标成绩|目标等级|"
     r"每天可|每日可|每天能|可用时间|可用分钟|复习时间|薄弱章节|薄弱点|薄弱项|最不熟|已复习|当前进度|"
-    r"\b(?:exam date|days left|target score|target grade|daily (?:study )?time|"
-    r"available (?:time|minutes)|weak (?:topics|chapters|areas))\b)",
+    r"\b(?:exam date|days left|target score|target grade|daily (?:study )?(?:time|minutes)|"
+    r"available (?:study )?(?:time|minutes)|study budget|current progress|weak(?:est)? (?:topics?|chapters?|areas?))\b)",
     re.IGNORECASE,
 )
 
@@ -346,9 +350,18 @@ menclose[notation~="horizontalstrike"]{display:inline-block;text-decoration:line
 """
 
 
-def render(source: str) -> str:
+def _detect_lang(source: str, explicit: str | None = None) -> str:
+    if explicit is not None:
+        if explicit not in ("zh", "en"):
+            raise ValueError("lang must be 'zh' or 'en'")
+        return explicit
+    return "zh" if re.search(r"[\u4e00-\u9fff]", source) else "en"
+
+
+def render(source: str, lang: str | None = None) -> str:
     if not source.strip():
         raise ValueError("empty draft")
+    resolved_lang = _detect_lang(source, lang)
     mistune = _require_module("mistune")
 
     class PrintRenderer(mistune.HTMLRenderer):
@@ -386,10 +399,17 @@ def render(source: str) -> str:
 
     renderer.register("table", checked_table)
     body = md(source)
-    return ('<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
+    html_lang = "en" if resolved_lang == "en" else "zh-CN"
+    style = STYLE
+    if resolved_lang == "en":
+        style = style.replace(
+            'font:10.5pt/1.72 "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif',
+            'font:10.5pt/1.62 "Segoe UI","Helvetica Neue",Arial,"Microsoft YaHei","Noto Sans CJK SC",sans-serif',
+        )
+    return (f'<!doctype html><html lang="{html_lang}"><meta charset="utf-8">'
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
             'style-src \'unsafe-inline\'; base-uri \'none\'">'
-            '<title>Exam Sprint</title><style>' + STYLE + '</style><body>' + body + '</body></html>')
+            '<title>Exam Sprint</title><style>' + style + '</style><body>' + body + '</body></html>')
 
 
 def browser_path() -> str:
@@ -409,13 +429,13 @@ def browser_path() -> str:
     raise ValueError("Chrome or Edge required. Set EXAM_SPRINT_BROWSER to its executable path.")
 
 
-def export(source: Path, output: Path) -> int:
+def export(source: Path, output: Path, lang: str | None = None) -> int:
     if source.suffix.lower() != ".md" or output.suffix.lower() != ".pdf":
         raise ValueError("expected a Markdown source and PDF destination")
     if output.exists():
         raise FileExistsError(f"choose a new version: {output}")
     pypdf = _require_module("pypdf")
-    html = render(source.read_text(encoding="utf-8-sig"))
+    html = render(source.read_text(encoding="utf-8-sig"), lang=lang)
     with tempfile.TemporaryDirectory(prefix="sprint-print-", ignore_cleanup_errors=True) as tmp:
         root = Path(tmp)
         draft, pdf = root / "draft.html", root / "notes.pdf"
@@ -441,10 +461,11 @@ def export(source: Path, output: Path) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
+    parser.add_argument("--lang", choices=("zh", "en"), help="HTML language/font preset (default: auto-detected)")
     parser.add_argument("-o", "--output", type=Path, required=True)
     args = parser.parse_args()
     try:
-        pages = export(args.source, args.output)
+        pages = export(args.source, args.output, lang=args.lang)
         print(f"{pages} page(s): {args.output}")
     except (OSError, ValueError, ImportError, subprocess.TimeoutExpired) as exc:
         parser.error(str(exc))

@@ -37,21 +37,77 @@ def _reportlab():
 
 # Platform-matched (regular, bold) font families so regular and bold never mix unrelated typefaces.
 FONT_FAMILIES = [
-    # Windows
+    # Windows (CJK + Unicode)
     ("C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/msyhbd.ttc"),
     ("C:/Windows/Fonts/Deng.ttf", "C:/Windows/Fonts/Dengb.ttf"),
     ("C:/Windows/Fonts/simhei.ttf", None),
-    # macOS
+    # macOS (CJK + Unicode)
     ("/System/Library/Fonts/PingFang.ttc", None),
     ("/System/Library/Fonts/Hiragino Sans GB.ttc", None),
     ("/System/Library/Fonts/STHeiti Light.ttc", "/System/Library/Fonts/STHeiti Medium.ttc"),
-    # Linux
+    # Linux (CJK + Unicode)
     ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"),
     ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc"),
     ("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc", "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc"),
     ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", None),
     ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", None),
 ]
+
+LATIN_FONT_FAMILIES = [
+    ("C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/segoeuib.ttf"),
+    ("C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/arialbd.ttf"),
+    ("/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"),
+    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+    ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
+]
+
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+
+EXAM_I18N = {
+    "zh": {
+        "paper_label": "学生试卷",
+        "key_label": "评分参考",
+        "meta_fmt": "{minutes} 分钟    /    {total} 分",
+        "student_line": "姓名   ____________________          学号   ____________________          得分   __________",
+        "key_intro": "按评分点逐项核对。等价过程可得分，同一错误按下列规则处理。",
+        "q_key_tag": "{max} 分",
+        "q_paper_tag": "建议 {minutes} 分钟    /    {max} 分",
+        "source_prefix": "依据    ",
+        "point_score": "{cap} 分",
+        "cont_suffix": "   /   续",
+    },
+    "en": {
+        "paper_label": "Student Paper",
+        "key_label": "Grading Key",
+        "meta_fmt": "{minutes} min    /    {total} pts",
+        "student_line": "Name   ____________________          Student ID   ____________________          Score   __________",
+        "key_intro": "Grade point by point. Award credit for equivalent valid methods and apply follow-through rules consistently.",
+        "q_key_tag": "{max} pts",
+        "q_paper_tag": "Suggested {minutes} min    /    {max} pts",
+        "source_prefix": "Source    ",
+        "point_score": "{cap} pts",
+        "cont_suffix": "   /   cont.",
+    },
+}
+
+
+def _en_pts(value) -> str:
+    return f"{value} pt" if value == 1 else f"{value} pts"
+
+
+def resolve_lang(paper: dict, key: dict | None = None, explicit: str | None = None) -> str:
+    lang = explicit if explicit is not None else paper.get("lang")
+    if lang is not None:
+        check(lang in EXAM_I18N, "lang must be 'zh' or 'en'")
+        return lang
+    samples = [paper.get("title", ""), paper.get("instructions", "")]
+    for q in paper.get("questions", []):
+        samples.extend([q.get("title", ""), q.get("body", "")])
+    if key is not None:
+        for sol in key.get("solutions", {}).values():
+            samples.extend([sol.get("source", ""), sol.get("steps", ""), sol.get("note", "")])
+            samples.extend(sol.get("criteria", {}).values())
+    return "zh" if any(_CJK_RE.search(str(s)) for s in samples) else "en"
 
 SUBSCRIPTS = {
     "₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4",
@@ -104,7 +160,7 @@ NO_LINE_START = set("，。！？；、：）】》』”’,.!?;:)]}%°′″")
 NO_LINE_END = set("（【《『“‘([{")
 
 
-def font_setup(font=None):
+def font_setup(font=None, *, lang: str = "zh"):
     _, _, pdfmetrics, UnicodeCIDFont, TTFont, TTFError, _ = _reportlab()
     if font:
         path = Path(font)
@@ -113,7 +169,8 @@ def font_setup(font=None):
         pdfmetrics.registerFont(TTFont("ExamText", str(path)))
         return "ExamText", "ExamText"
 
-    for reg_path, bold_path in FONT_FAMILIES:
+    families = (LATIN_FONT_FAMILIES + FONT_FAMILIES) if lang == "en" else FONT_FAMILIES
+    for reg_path, bold_path in families:
         if not Path(reg_path).is_file():
             continue
         try:
@@ -128,6 +185,8 @@ def font_setup(font=None):
                 pass
         return "ExamText", "ExamText"
 
+    if lang == "en":
+        return "Helvetica", "Helvetica-Bold"
     print("warning: CID fallback requires a CJK-capable PDF reader. Prefer --font.", file=sys.stderr)
     pdfmetrics.registerFont(UnicodeCIDFont("STSong-Light"))
     return "STSong-Light", "STSong-Light"
@@ -206,7 +265,11 @@ def string(obj, field):
 def validate(paper, rubric, key):
     code = string(paper, "exam")
     check(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}", code), "unsafe exam ID")
-    check(set(paper) == {"exam", "title", "minutes", "instructions", "questions"}, "unexpected paper fields")
+    required = {"exam", "title", "minutes", "instructions", "questions"}
+    allowed = required | {"lang"}
+    check(required.issubset(paper) and set(paper).issubset(allowed), "unexpected paper fields")
+    if "lang" in paper:
+        check(paper["lang"] in EXAM_I18N, "lang must be 'zh' or 'en'")
     string(paper, "title")
     string(paper, "instructions")
     check(positive(paper["minutes"]), "invalid duration")
@@ -315,15 +378,17 @@ def _fit_size(value: str, face: str, sizes: tuple[float, ...], max_width: float)
 
 
 class Booklet:
-    def __init__(self, paper, rubric, fonts, key=None):
+    def __init__(self, paper, rubric, fonts, key=None, lang=None):
         HexColor, A4, pdfmetrics, _, _, _, Canvas = _reportlab()
         self._HexColor = HexColor
         self._pdfmetrics = pdfmetrics
         self.reg, self.bold = fonts
         self.paper, self.rubric, self.key = paper, rubric, key
+        self.lang = resolve_lang(paper, key, lang)
+        self.t = EXAM_I18N[self.lang]
         self.accent = "#8d4827" if key else "#00665e"
         self.pale = "#faf0e9" if key else "#edf6f3"
-        self.label = "评分参考" if key else "学生试卷"
+        self.label = self.t["key_label"] if key else self.t["paper_label"]
         self.stream = io.BytesIO()
         self.c = Canvas(self.stream, pagesize=A4, pageCompression=1)
         self.c.setAuthor("Exam Sprint")
@@ -402,7 +467,7 @@ class Booklet:
         self.text(RIGHT, 27, f"{self.page:02}", 10, self.accent, "Helvetica-Bold", True)
         self.y = H - 78
         if continuation:
-            cont_lines = self._wrap(self.current + "   /   续", self.bold, 10, CONTENT_W)
+            cont_lines = self._wrap(self.current + self.t["cont_suffix"], self.bold, 10, CONTENT_W)
             for line in cont_lines:
                 self.text(X, self.y, line, 10, self.accent, self.bold)
                 self.y -= 15
@@ -421,7 +486,7 @@ class Booklet:
     def heading(self):
         self.new_page()
         self.y -= 12
-        meta = f"{self.paper['minutes']} 分钟    /    {self.rubric['total']} 分"
+        meta = self.t["meta_fmt"].format(minutes=self.paper["minutes"], total=self.rubric["total"])
         meta_size = _fit_size(self._clean(meta, self.bold), self.bold, (11, 10, 9), 185)
         if meta_size is None:
             raise ValueError(f"Duration/total label too wide for A4 header: {meta!r}")
@@ -454,16 +519,17 @@ class Booklet:
             self.y -= 6
 
         if not self.key:
-            self.text(X, self.y, "姓名   ____________________          学号   ____________________          得分   __________", 10, MUTED)
+            self.text(X, self.y, self.t["student_line"], 10, MUTED)
             self.y -= 24
             self.paragraph(self.paper["instructions"], 9.5, 16, MUTED)
         else:
-            self.paragraph("按评分点逐项核对。等价过程可得分，同一错误按下列规则处理。", 10, 16, MUTED)
+            self.paragraph(self.t["key_intro"], 10, 16, MUTED)
         self.y -= 4
 
     def _prepare_question_banner(self, q, spec):
         qid = q["id"]
-        tag = f"{spec['max']} 分" if self.key else f"建议 {q['minutes']} 分钟    /    {spec['max']} 分"
+        tag = (self.t["q_key_tag"].format(max=spec["max"]) if self.key
+               else self.t["q_paper_tag"].format(minutes=q["minutes"], max=spec["max"]))
         tag_size = _fit_size(self._clean(tag, self.bold), self.bold, (9.5, 9.0, 8.5), 185)
         if tag_size is None:
             raise ValueError(f"{qid}: score/time badge too wide: {tag!r}")
@@ -484,7 +550,10 @@ class Booklet:
         return title_lines, title_size, title_leading, tag, tag_size, banner_h
 
     def _prepare_criteria_layout(self, qid: str, spec: dict, criteria: dict):
-        score_texts = {pid: f"{cap} 分" for pid, cap in spec["points"].items()}
+        score_texts = {
+            pid: (_en_pts(cap) if self.lang == "en" else self.t["point_score"].format(cap=cap))
+            for pid, cap in spec["points"].items()
+        }
         score_size = 9.0
         max_score_w = max(self._measure(txt, self.bold, score_size) for txt in score_texts.values())
         if max_score_w > 82:
@@ -525,7 +594,7 @@ class Booklet:
             criteria_h = sum(9 + 14 * max(len(pl), len(cl)) for pl, _, cl in rows)
             height = (banner_h + 18
                       + len(self._wrap(s["steps"], self.reg, 10.5, CONTENT_W)) * 18
-                      + len(self._wrap("依据    " + s["source"], self.reg, 9, CONTENT_W)) * 15
+                      + len(self._wrap(self.t["source_prefix"] + s["source"], self.reg, 9, CONTENT_W)) * 15
                       + 5 + criteria_h
                       + len(self._wrap(s["note"], self.reg, 9, CONTENT_W)) * 15)
         else:
@@ -550,7 +619,7 @@ class Booklet:
                 self.y -= 21
         else:
             self.paragraph(s["steps"])
-            self.paragraph("依据    " + s["source"], 9, 15, MUTED)
+            self.paragraph(self.t["source_prefix"] + s["source"], 9, 15, MUTED)
             self.y -= 5
             for pid_lines, score_text, crit_lines in rows:
                 line_count = max(len(pid_lines), len(crit_lines))
@@ -584,18 +653,22 @@ def main():
     parser.add_argument("rubric", type=Path)
     parser.add_argument("--key", type=Path, help="private solution JSON, omit for paper only")
     parser.add_argument("--font", help="TrueType font with required glyphs")
+    parser.add_argument("--lang", choices=("zh", "en"), help="UI language (default: auto-detected)")
     parser.add_argument("-o", "--out", type=Path, required=True)
     args = parser.parse_args()
     try:
         paper, rubric = read(args.paper), read(args.rubric)
         key = read(args.key) if args.key else None
         validate(paper, rubric, key)
-        fonts = font_setup(args.font or os.environ.get("EXAM_SPRINT_FONT"))
+        lang = resolve_lang(paper, key, args.lang)
+        # If English chrome is selected on a paper that still contains CJK characters, prefer CJK-capable fonts.
+        has_cjk = resolve_lang(paper, key, None) == "zh"
+        fonts = font_setup(args.font or os.environ.get("EXAM_SPRINT_FONT"), lang="zh" if has_cjk else lang)
         name = paper["exam"] + ".pdf"
-        files = {args.out / "papers" / name: Booklet(paper, rubric, fonts).render()}
+        files = {args.out / "papers" / name: Booklet(paper, rubric, fonts, lang=lang).render()}
         if key is not None:
             try:
-                files[args.out / "keys" / name] = Booklet(paper, rubric, fonts, key).render()
+                files[args.out / "keys" / name] = Booklet(paper, rubric, fonts, key, lang=lang).render()
             except ValueError as exc:
                 raise ValueError(
                     f"Grading key layout failed ({exc}). "

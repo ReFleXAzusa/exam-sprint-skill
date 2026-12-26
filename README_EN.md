@@ -85,15 +85,16 @@ Try `python scripts/print_notes.py templates/study-pack.md -o .exam-sprint/previ
 
 ![Local dashboard with historical coverage, a study plan and retests](examples/dashboard-preview.png)
 
-Try these from the repository root. The dashboard uses a separate, fictional five-paper sample. Its controls are in Chinese.
+Try these from the repository root. The bundled sample data is in Chinese and uses a separate, fictional five-paper archive.
+All local generators (`print_exam.py`, `print_notes.py`, and `revision_board.py`) support both English and Chinese interfaces: English inputs are detected automatically, or you can pass `--lang en` (or `--lang zh`) explicitly.
 Only complete papers count toward topic appearance rates.
 Ask your agent to map real papers and study records into the [data format](references/board-guide.md).
 
 ```sh
-python scripts/revision_board.py examples/revision.json -o .exam-sprint/dashboard.html
-python scripts/revision_board.py examples/revision.json --heatmap -o .exam-sprint/heatmap.html
+python scripts/revision_board.py examples/revision.json --lang en -o .exam-sprint/dashboard.html
+python scripts/revision_board.py examples/revision.json --heatmap --lang en -o .exam-sprint/heatmap.html
 python -m pip install "reportlab>=4,<6"
-python scripts/print_exam.py examples/A-v1-print.json examples/A-v1.json --key examples/A-v1-solutions.json -o .exam-sprint/print
+python scripts/print_exam.py examples/A-v1-print.json examples/A-v1.json --key examples/A-v1-solutions.json --lang en -o .exam-sprint/print
 ```
 
 Open the HTML files locally and export progress to JSON to resume with your agent. The page never rewrites your course files.
@@ -154,8 +155,8 @@ The links above document each client’s skill locations.
 
 **General chat models** can use [SKILL.md](SKILL.md) plus the relevant files from `references/` and `templates/` as context.
 Attach course evidence or paste the corresponding text. Ask for the paper and solutions in separate turns and keep a progress card.
-A chat without file support cannot guarantee a persisted, precommitted key. The operating instructions and examples are in Chinese.
-The skill directs the agent to respond in your language while retaining original course notation.
+A chat without file support cannot guarantee a persisted, precommitted key. The skill instructions are written in Chinese with canonical English terms,
+and direct the agent and export scripts (`--lang en` or auto-detected) to produce full English chat replies, PDFs, and offline dashboards while retaining original course notation.
 
 ## Try this request
 

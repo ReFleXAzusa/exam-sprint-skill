@@ -7,11 +7,29 @@ from decimal import Decimal
 import json
 import math
 from pathlib import Path
+import re
 
 if __package__:
     from .check_scores import unique_object
 else:
     from check_scores import unique_object
+
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+
+
+def detect_lang(data, explicit=None):
+    lang = explicit if explicit is not None else data.get("lang")
+    if lang is not None:
+        require(lang in ("zh", "en"), "lang must be 'zh' or 'en'")
+        return lang
+    samples = [data.get("course", ""), data.get("snapshot", "")]
+    for t in data.get("topics", []):
+        samples.append(t.get("name", ""))
+    for task in data.get("tasks", []):
+        samples.extend([task.get("name", ""), task.get("detail", "")])
+    for err in data.get("errors", []):
+        samples.extend([err.get("reason", ""), err.get("fix", "")])
+    return "zh" if any(_CJK_RE.search(str(s)) for s in samples) else "en"
 
 
 def require(ok, detail):
@@ -58,13 +76,14 @@ def unique(rows, key):
     return set(ids)
 
 
-def prepare(data, history_only=False):
+def prepare(data, history_only=False, lang=None):
     require(type(data["demo"]) is bool, "set demo to true or false")
     topics = data["topics"]
     require(isinstance(topics, list) and topics, "provide a topic list")
     topic_ids = unique(topics, "id")
     unique(topics, "name")
-    result = {"course": label(data, "course"), "demo": data["demo"],
+    resolved_lang = detect_lang(data, lang)
+    result = {"course": label(data, "course"), "demo": data["demo"], "lang": resolved_lang,
               "topics": [{"id": t["id"], "name": t["name"]} for t in topics],
               "papers": [], "historyOnly": history_only}
     papers = data.get("papers", [])
@@ -111,9 +130,12 @@ def prepare(data, history_only=False):
     return result
 
 
-def build(data, history_only=False):
-    raw = json.dumps(prepare(data, history_only), ensure_ascii=False, allow_nan=False)
+def build(data, history_only=False, lang=None):
+    prepared = prepare(data, history_only, lang=lang)
+    raw = json.dumps(prepared, ensure_ascii=False, allow_nan=False)
     shell = Path(__file__).with_name("board.html").read_text(encoding="utf-8")
+    if prepared["lang"] == "en":
+        shell = shell.replace('<html lang="zh-CN">', '<html lang="en">', 1)
     return shell.replace("/*DATA*/", raw.replace("<", "\\u003c").replace(">", "\\u003e")
                          .replace("&", "\\u0026"))
 
@@ -122,6 +144,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("--heatmap", action="store_true", help="omit personal plan, grades and errors")
+    parser.add_argument("--lang", choices=("zh", "en"), help="UI language (default: auto-detected)")
     parser.add_argument("-o", "--output", type=Path, required=True)
     args = parser.parse_args()
     try:
@@ -133,7 +156,7 @@ def main():
             parse_int=Decimal,
             parse_constant=Decimal,
         )
-        html = build(data, args.heatmap)
+        html = build(data, args.heatmap, lang=args.lang)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("x", encoding="utf-8", newline="\n") as out:
             out.write(html)

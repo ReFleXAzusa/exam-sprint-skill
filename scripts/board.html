@@ -91,42 +91,128 @@ h1{font-size:22px}.row{flex-wrap:wrap}.cards,.layout{gap:10px}.card,body[data-vi
 </style>
 <header><div class="bar">
 <div class="logo"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#0a6458"/><path d="M7 26V18H12V26ZM15 26V12H20V26ZM23 26V7H28V26Z" fill="#b8f1c4"/></svg>Exam Sprint</div>
-<nav class="nav" id="nav"><button data-tab="overview">学习总览</button><button data-tab="heat">真题热力图</button><button data-tab="review">成绩与错题</button></nav>
-<div class="tag"><i class="dot"></i>本地离线版</div></div></header>
+<nav class="nav" id="nav"><button data-tab="overview"></button><button data-tab="heat"></button><button data-tab="review"></button></nav>
+<div class="tag"><i class="dot"></i><span id="offline"></span></div></div></header>
 <main>
-<div class="title"><div><div class="eyebrow" id="kicker"></div><h1><span id="heading"></span> <span id="badge" hidden>虚构示例</span></h1></div>
-<button id="export" class="action"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>导出进度</button></div>
+<div class="title"><div><div class="eyebrow" id="kicker"></div><h1><span id="heading"></span> <span id="badge" hidden></span></h1></div>
+<button id="export" class="action"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span id="exportLabel"></span></button></div>
 <section class="cards" id="cards">
-<div class="card dark"><div class="caption">最近一次得分率</div><div class="number" id="score"></div><div id="delta" class="small"></div><div id="spark" class="spark"></div></div>
-<div class="card"><div class="caption">计划完成度</div><div class="number" id="rate"></div><div class="strip"><i id="bar"></i></div><div class="small" id="duration"></div></div>
-<div class="card warm"><div class="caption">待复测失分</div><div class="number" id="lost"></div><div class="strip" id="reasons"></div><div class="small" id="priority"></div></div>
+<div class="card dark"><div class="caption" id="capScore"></div><div class="number" id="score"></div><div id="delta" class="small"></div><div id="spark" class="spark"></div></div>
+<div class="card"><div class="caption" id="capRate"></div><div class="number" id="rate"></div><div class="strip"><i id="bar"></i></div><div class="small" id="duration"></div></div>
+<div class="card warm"><div class="caption" id="capLost"></div><div class="number" id="lost"></div><div class="strip" id="reasons"></div><div class="small" id="priority"></div></div>
 </section>
 <div class="layout" id="layout">
-<section class="card" id="heat"><div class="row"><h2>历年真题考点热力图</h2>
-<div class="controls"><select aria-label="选择试卷范围" id="range"><option value="0">全部试卷</option><option value="3">最近 3 份</option><option value="5">最近 5 份</option></select>
-<div class="filters" id="units"><button class="on" data-unit="count">题数</button><button data-unit="marks">分值</button></div></div></div>
+<section class="card" id="heat"><div class="row"><h2 id="heatTitle"></h2>
+<div class="controls"><select id="range"><option value="0"></option><option value="3"></option><option value="5"></option></select>
+<div class="filters" id="units"><button class="on" data-unit="count"></button><button data-unit="marks"></button></div></div></div>
 <p class="hint sub" id="sample"></p><div class="scroll" id="grid"></div><div class="legend" id="legend"></div>
 <div id="source" aria-live="polite"></div></section>
-<section class="card" id="plan"><div class="row"><h2>本次学习计划</h2><span class="pill" id="remain"></span></div>
+<section class="card" id="plan"><div class="row"><h2 id="planTitle"></h2><span class="pill" id="remain"></span></div>
 <div id="tasks"></div><div id="saved" role="status"></div></section>
 </div>
-<section class="card" id="history" hidden><h2>历次得分率</h2><p class="hint sub">按提交顺序排列，仅含已结算的练习。不同范围的分数不能直接比较。</p><div id="attempts"></div></section>
-<section class="card" id="errors"><div class="row"><h2>错题复测清单</h2><select id="reason" aria-label="筛选错因"><option value="">全部错因</option></select></div><div id="mistakes"></div></section>
-<footer>Exam Sprint　·　历史考查情况不代表未来命题概率</footer>
+<section class="card" id="history" hidden><h2 id="histTitle"></h2><p class="hint sub" id="histHint"></p><div id="attempts"></div></section>
+<section class="card" id="errors"><div class="row"><h2 id="errTitle"></h2><select id="reason"><option value=""></option></select></div><div id="mistakes"></div></section>
+<footer id="foot"></footer>
 </main>
 <script>
 "use strict";
 const D=/*DATA*/;
+const I18N={
+ zh:{
+  nav:{overview:"学习总览",heat:"真题热力图",review:"成绩与错题"},
+  offline:"本地离线版",badge:"虚构示例",exportBtn:"导出进度",
+  capScore:"最近一次得分率",capRate:"计划完成度",capLost:"待复测失分",
+  heatTitle:"历年真题考点热力图",planTitle:"本次学习计划",histTitle:"历次得分率",
+  histHint:"按提交顺序排列，仅含已结算的练习。不同范围的分数不能直接比较。",
+  errTitle:"错题复测清单",allReasons:"全部错因",
+  rangeLabel:"选择试卷范围",reasonLabel:"筛选错因",
+  ranges:["全部试卷","最近 3 份","最近 5 份"],
+  units:{count:"题数",marks:"分值"},
+  sample:(n,f)=>n+" 份试卷 · "+f+" 份完整卷纳入出现率 · 点击色块查看题号与出处",
+  noPapers:"暂无真题记录。补充试卷与题号后重新生成。",
+  colTopic:"课程考点",colFreq:"出现率",
+  unitShort:{count:" 题",marks:" 分"},
+  legendUnknown:"未知",legendPartial:"* 残卷，+ 为已知下限",
+  marksTbd:"分值待核",marksFmt:n=>n+" 分",
+  notTested:"本卷未出现该考点。",incompleteUnknown:"资料不全，无法判断。",
+  itemsUnit:(d,a)=>d+" / "+a+" 项",
+  duration:(u,a)=>"已完成 "+u+" 分钟，共 "+a+" 分钟",
+  remain:m=>"剩余 "+m+" 分钟",minFmt:m=>m+" 分钟",
+  noTasks:"暂无排期。",
+  saveHint:"勾选后可导出进度，交给 Agent 继续排期。",
+  saveOk:"已在本机浏览器保存。跨设备请导出进度。",
+  saveFail:"当前浏览器不支持保存，请导出进度。",
+  target:t=>"目标 "+t+"%",noAttempts:"尚无已结算的练习",
+  scoreLabel:t=>t.id+" · "+fmt(t.score)+" / "+fmt(t.total)+" 分",
+  sparkAria:v=>"近期得分率 "+v.join(", "),
+  noScores:"暂无成绩。",
+  lostUnit:n=>"分 · "+n+" 个评分点",
+  reasonTitle:(r,n)=>r+" "+n+" 分",
+  topLoss:(t,l)=>"单项失分最多 · "+t+" −"+l+" 分",
+  noPending:"当前没有待复测记录",
+  lostFmt:n=>"−"+n+" 分",noMistakes:"没有待复测的错题。",
+  viewName:{overview:"复习总览",heat:"考点分布",review:"成绩与错题"},
+  foot:"Exam Sprint　·　历史考查情况不代表未来命题概率"
+ },
+ en:{
+  nav:{overview:"Overview",heat:"Topic Heatmap",review:"Scores & Mistakes"},
+  offline:"Offline Local",badge:"Sample Data",exportBtn:"Export Progress",
+  capScore:"Latest Score Rate",capRate:"Plan Completion",capLost:"Marks to Recover",
+  heatTitle:"Past-Paper Topic Heatmap",planTitle:"Current Study Plan",histTitle:"Attempt History",
+  histHint:"Ordered by submission (graded attempts only). Scores from different scopes are not directly comparable.",
+  errTitle:"Mistakes to Retest",allReasons:"All error types",
+  rangeLabel:"Select paper range",reasonLabel:"Filter by error type",
+  ranges:["All papers","Last 3 papers","Last 5 papers"],
+  units:{count:"Questions",marks:"Marks"},
+  sample:(n,f)=>n+" papers · "+f+" complete in frequency · Click any cell for sources",
+  noPapers:"No past papers recorded yet. Add mapped papers and regenerate.",
+  colTopic:"Topic",colFreq:"Frequency",
+  unitShort:{count:" Q",marks:" pts"},
+  legendUnknown:"Unknown",legendPartial:"* partial paper, + lower bound",
+  marksTbd:"marks TBD",marksFmt:n=>n+" pts",
+  notTested:"Not tested in this paper.",incompleteUnknown:"Incomplete paper; coverage unknown.",
+  itemsUnit:(d,a)=>d+" / "+a+" tasks",
+  duration:(u,a)=>u+" / "+a+" min completed",
+  remain:m=>m+" min left",minFmt:m=>m+" min",
+  noTasks:"No scheduled tasks.",
+  saveHint:"Check tasks off and export progress for your agent.",
+  saveOk:"Saved in this browser. Export JSON to move across devices.",
+  saveFail:"Browser storage unavailable; export JSON to save.",
+  target:t=>"Target "+t+"%",noAttempts:"No graded attempts yet",
+  scoreLabel:t=>t.id+" · "+fmt(t.score)+" / "+fmt(t.total)+" pts",
+  sparkAria:v=>"Recent score rates "+v.join(", "),
+  noScores:"No attempts recorded.",
+  lostUnit:n=>"pts · "+n+" rubric points",
+  reasonTitle:(r,n)=>r+" "+n+" pts",
+  topLoss:(t,l)=>"Top loss · "+t+" −"+l+" pts",
+  noPending:"No pending mistakes to retest",
+  lostFmt:n=>"−"+n+" pts",noMistakes:"No pending mistakes to retest.",
+  viewName:{overview:"Study Overview",heat:"Topic Coverage",review:"Scores & Mistakes"},
+  foot:"Exam Sprint · Historical frequency does not predict future exam probability"
+ }
+};
+const T=I18N[D.lang==="en"?"en":"zh"];
+document.documentElement.lang=D.lang==="en"?"en":"zh-CN";
 const el=id=>document.getElementById(id),txt=(id,v)=>el(id).textContent=v;
 const safe=v=>String(v).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const sum=(list,f)=>list.reduce((a,x)=>a+f(x),0),pct=a=>Math.round(100*a.score/a.total);
 const fmt=n=>Number(n.toFixed(2)), topics=new Map(D.topics.map(t=>[t.id,t.name]));
 const empty=s=>'<div class="empty">'+s+'</div>';
+el("nav").querySelectorAll("button").forEach(b=>b.textContent=T.nav[b.dataset.tab]);
+txt("offline",T.offline);txt("badge",T.badge);txt("exportLabel",T.exportBtn);
+txt("capScore",T.capScore);txt("capRate",T.capRate);txt("capLost",T.capLost);
+txt("heatTitle",T.heatTitle);txt("planTitle",T.planTitle);txt("histTitle",T.histTitle);
+txt("histHint",T.histHint);txt("errTitle",T.errTitle);txt("foot",T.foot);
+el("range").setAttribute("aria-label",T.rangeLabel);
+Array.from(el("range").options).forEach((o,i)=>o.textContent=T.ranges[i]);
+el("units").querySelectorAll("button").forEach(b=>b.textContent=T.units[b.dataset.unit]);
+el("reason").setAttribute("aria-label",T.reasonLabel);
+el("reason").options[0].textContent=T.allReasons;
 let metric="count", selected;
 function heat(){
  const papers=D.papers.slice(-Number(el("range").value)), full=papers.filter(p=>p.complete);
- txt("sample",papers.length+" 份试卷 · "+full.length+" 份完整卷纳入出现率 · 点击色块查看题号与出处");
- if(!papers.length){el("grid").innerHTML=empty("暂无真题记录。补充试卷与题号后重新生成。"); el("source").hidden=true;return}
+ txt("sample",T.sample(papers.length,full.length));
+ if(!papers.length){el("grid").innerHTML=empty(T.noPapers); el("source").hidden=true;return}
  const matrix=D.topics.map(t=>papers.map(p=>{
     const q=p.questions.filter(x=>x.topic===t.id);
     const unknown=!q.length&&!p.complete||metric==="marks"&&q.some(x=>x.points===null);
@@ -135,25 +221,25 @@ function heat(){
  const nums=matrix.flat().map(c=>c.n).filter(n=>n!==null&&n>0);
  const peak=nums.length?fmt(Math.max(...nums)):0;
  const bucket=n=>n===null?"missing":n<=0||peak<=0?"c0":"c"+Math.min(4,Math.max(1,Math.ceil(n*4/peak-1e-12)));
- let s="<table><thead><tr><th>课程考点</th>"+papers.map(p=>"<th>"+safe(p.id)+(p.complete?"":" *")+"</th>").join("")+"<th>出现率</th></tr></thead><tbody>";
+ const unitLabel=T.unitShort[metric];
+ let s="<table><thead><tr><th>"+safe(T.colTopic)+"</th>"+papers.map(p=>"<th>"+safe(p.id)+(p.complete?"":" *")+"</th>").join("")+"<th>"+safe(T.colFreq)+"</th></tr></thead><tbody>";
  matrix.forEach((row,i)=>{
     const count=row.filter(c=>c.p.complete&&c.q.length).length;
     s+="<tr><th scope='row'>"+safe(row[0].t.name)+"</th>";
     row.forEach(({p,t,n},j)=>{
        let value=n===null?"—":fmt(n)+(!p.complete?"+":"");
-       s+='<td><button class="cell '+bucket(n)+'" data-i="'+i+'" data-j="'+j+'" aria-label="'+safe(t.name+" "+p.id+" "+value+(metric==="count"?" 题":" 分"))+'">'+value+'</button></td>';
+       s+='<td><button class="cell '+bucket(n)+'" data-i="'+i+'" data-j="'+j+'" aria-label="'+safe(t.name+" "+p.id+" "+value+unitLabel)+'">'+value+'</button></td>';
     });
     s+='<td class="freq">'+(full.length?Math.round(100*count/full.length)+"%":"—")+"</td></tr>";
  });
  el("grid").innerHTML=s+"</tbody></table>";
- const unitLabel=metric==="count"?" 题":" 分";
- el("legend").innerHTML="0 "+[0,1,2,3,4].map(i=>'<i class="c'+i+'"></i>').join("")+peak+unitLabel+"　<i class='missing'></i> 未知"+(full.length!==papers.length?"　* 残卷，+ 为已知下限":"");
+ el("legend").innerHTML="0 "+[0,1,2,3,4].map(i=>'<i class="c'+i+'"></i>').join("")+peak+safe(unitLabel)+"　<i class='missing'></i> "+safe(T.legendUnknown)+(full.length!==papers.length?"　"+safe(T.legendPartial):"");
  function inspect(button){
     const i=+button.dataset.i,j=+button.dataset.j,{p,q,t}=matrix[i][j];
     selected=[t.id,p.id];
     el("grid").querySelectorAll(".cell").forEach(b=>{b.classList.toggle("selected",b===button);b.setAttribute("aria-pressed",String(b===button))});
     el("source").innerHTML="<b>"+safe(t.name)+" · "+safe(p.id)+"</b>　"+safe(p.source)+
-       (q.length?"<ul>"+q.map(x=>"<li>"+safe(x.id)+"　"+safe(x.loc)+"　"+(x.points===null?"分值待核":fmt(x.points)+" 分")+"</li>").join("")+"</ul>":"<br>"+(p.complete?"本卷未出现该考点。":"资料不全，无法判断。"));
+       (q.length?"<ul>"+q.map(x=>"<li>"+safe(x.id)+"　"+safe(x.loc)+"　"+(x.points===null?safe(T.marksTbd):safe(T.marksFmt(fmt(x.points))))+"</li>").join("")+"</ul>":"<br>"+safe(p.complete?T.notTested:T.incompleteUnknown));
  }
  let buttons=Array.from(el("grid").querySelectorAll(".cell"));
  buttons.forEach(b=>b.onclick=()=>inspect(b));
@@ -167,10 +253,10 @@ el("units").querySelectorAll("button").forEach(b=>b.onclick=()=>{
 function progress(){
  const done=D.tasks.filter(t=>t.done), all=sum(D.tasks,t=>t.minutes),used=sum(done,t=>t.minutes);
  const rate=all?Math.round(100*used/all):0;
- el("rate").innerHTML=(all?rate+"%":"—")+'<span class="unit">'+done.length+" / "+D.tasks.length+" 项</span>";
+ el("rate").innerHTML=(all?rate+"%":"—")+'<span class="unit">'+safe(T.itemsUnit(done.length,D.tasks.length))+"</span>";
  el("bar").style.width=rate+"%";
- txt("duration","已完成 "+used+" 分钟，共 "+all+" 分钟");
- txt("remain","剩余 "+(all-used)+" 分钟");
+ txt("duration",T.duration(used,all));
+ txt("remain",T.remain(all-used));
 }
 let syncTasksFromStorage=()=>{};
 function tasks(){
@@ -251,43 +337,42 @@ function tasks(){
    if(migrated&&applyById(migrated)) writeMap(migrated);
   }
  }catch{}
- el("tasks").innerHTML=D.tasks.map(t=>'<label class="task"><input type="checkbox" data-id="'+safe(t.id)+'" '+(t.done?"checked":"")+'><div><strong>'+safe(t.name)+'</strong><div class="small">'+safe(t.detail)+'</div></div><span class="minutes">'+t.minutes+' 分钟</span></label>').join("")||empty("暂无排期。");
- txt("saved","勾选后可导出进度，交给 Agent 继续排期。");
+ el("tasks").innerHTML=D.tasks.map(t=>'<label class="task"><input type="checkbox" data-id="'+safe(t.id)+'" '+(t.done?"checked":"")+'><div><strong>'+safe(t.name)+'</strong><div class="small">'+safe(t.detail)+'</div></div><span class="minutes">'+safe(T.minFmt(t.minutes))+'</span></label>').join("")||empty(T.noTasks);
+ txt("saved",T.saveHint);
  el("tasks").querySelectorAll("input").forEach((b,i)=>b.onchange=()=>{
    D.tasks[i].done=b.checked;progress();
-   try{mergeAndSaveTask(D.tasks[i].id,b.checked);txt("saved","已在本机浏览器保存。跨设备请导出进度。")}
-   catch{txt("saved","当前浏览器不支持保存，请导出进度。")}
+   try{mergeAndSaveTask(D.tasks[i].id,b.checked);txt("saved",T.saveOk)}
+   catch{txt("saved",T.saveFail)}
  });
  window.addEventListener("storage",e=>{if(e.key===key) syncTasksFromStorage()});
  progress();
 }
 function scores(){
  const a=D.attempts.slice(-8),v=a.map(pct),last=v.at(-1);
- el("score").innerHTML=(a.length?last+"%":"—")+(D.target===null?"":'<span class="unit">目标 '+fmt(D.target)+'%</span>');
- txt("delta",a.length?safeLabel(a.at(-1)):"尚无已结算的练习");
- function safeLabel(t){return t.id+" · "+fmt(t.score)+" / "+fmt(t.total)+" 分"}
+ el("score").innerHTML=(a.length?last+"%":"—")+(D.target===null?"":'<span class="unit">'+safe(T.target(fmt(D.target)))+'</span>');
+ txt("delta",a.length?T.scoreLabel(a.at(-1)):T.noAttempts);
  if(a.length>1){
    const xy=v.map((y,i)=>[5+130*i/(v.length-1),61-y*.55]);
-   el("spark").innerHTML='<svg viewBox="0 0 140 66" width="100%" height="100%" role="img" aria-label="近期得分率 '+v.join(", ")+'"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#99e6b0" stop-opacity=".42"/><stop offset="1" stop-color="#99e6b0" stop-opacity="0"/></linearGradient></defs><polygon points="5,66 '+xy.join(" ")+' 135,66" fill="url(#shade)"/><polyline fill="none" stroke="#aff2bd" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" points="'+xy.join(" ")+'"/>'+xy.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="#c7f9ca"><title>'+safe(safeLabel(a[i]))+"</title></circle>").join("")+"</svg>";
+   el("spark").innerHTML='<svg viewBox="0 0 140 66" width="100%" height="100%" role="img" aria-label="'+safe(T.sparkAria(v))+'"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#99e6b0" stop-opacity=".42"/><stop offset="1" stop-color="#99e6b0" stop-opacity="0"/></linearGradient></defs><polygon points="5,66 '+xy.join(" ")+' 135,66" fill="url(#shade)"/><polyline fill="none" stroke="#aff2bd" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" points="'+xy.join(" ")+'"/>'+xy.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="#c7f9ca"><title>'+safe(T.scoreLabel(a[i]))+"</title></circle>").join("")+"</svg>";
  }
- el("attempts").innerHTML=D.attempts.map(r=>'<div class="attempt"><b>'+safe(r.id)+'</b><div class="strip"><i style="width:'+pct(r)+'%"></i></div><div>'+fmt(r.score)+"/"+fmt(r.total)+" · "+pct(r)+"%</div></div>").join("")||empty("暂无成绩。");
+ el("attempts").innerHTML=D.attempts.map(r=>'<div class="attempt"><b>'+safe(r.id)+'</b><div class="strip"><i style="width:'+pct(r)+'%"></i></div><div>'+fmt(r.score)+"/"+fmt(r.total)+" · "+pct(r)+"%</div></div>").join("")||empty(T.noScores);
 }
 function errors(){
  const sorted=D.errors.slice().sort((a,b)=>b.lost-a.lost), lost=fmt(sum(sorted,e=>e.lost));
- el("lost").innerHTML=lost+'<span class="unit">分 · '+sorted.length+" 个评分点</span>";
+ el("lost").innerHTML=lost+'<span class="unit">'+safe(T.lostUnit(sorted.length))+"</span>";
  const reasons=Array.from(new Set(sorted.map(e=>e.reason)));
  reasons.forEach(r=>el("reason").add(new Option(r,r)));
- el("reasons").innerHTML=reasons.map(r=>{const n=fmt(sum(sorted.filter(e=>e.reason===r),e=>e.lost));return '<i title="'+safe(r)+" "+n+' 分" style="width:'+100*n/lost+'%"></i>'}).join("");
- txt("priority",sorted.length?"单项失分最多 · "+topics.get(sorted[0].topic)+" −"+fmt(sorted[0].lost)+" 分":"当前没有待复测记录");
+ el("reasons").innerHTML=reasons.map(r=>{const n=fmt(sum(sorted.filter(e=>e.reason===r),e=>e.lost));return '<i title="'+safe(T.reasonTitle(r,n))+'" style="width:'+100*n/lost+'%"></i>'}).join("");
+ txt("priority",sorted.length?T.topLoss(topics.get(sorted[0].topic),fmt(sorted[0].lost)):T.noPending);
  function list(){
-  el("mistakes").innerHTML=sorted.filter(e=>!el("reason").value||e.reason===el("reason").value).map(e=>'<div class="error"><b>'+safe(topics.get(e.topic))+'</b><div class="small">'+safe(e.id)+'</div><span class="pill">'+safe(e.reason)+'</span><b class="loss">−'+fmt(e.lost)+' 分</b><div>'+safe(e.fix)+"</div></div>").join("")||empty("没有待复测的错题。");
+  el("mistakes").innerHTML=sorted.filter(e=>!el("reason").value||e.reason===el("reason").value).map(e=>'<div class="error"><b>'+safe(topics.get(e.topic))+'</b><div class="small">'+safe(e.id)+'</div><span class="pill">'+safe(e.reason)+'</span><b class="loss">'+safe(T.lostFmt(fmt(e.lost)))+'</b><div>'+safe(e.fix)+"</div></div>").join("")||empty(T.noMistakes);
  }
  list();el("reason").onchange=list;
 }
 function view(v){
  const h=v==="heat",r=v==="review";
  document.body.dataset.view=v;
- txt("heading",D.course+" · "+(h?"考点分布":r?"成绩与错题":"复习总览"));
+ txt("heading",D.course+" · "+T.viewName[v]);
  document.title=el("heading").textContent+" | Exam Sprint";
  txt("kicker",h?"EXAM ARCHIVE":D.snapshot);
  el("nav").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.tab===v));

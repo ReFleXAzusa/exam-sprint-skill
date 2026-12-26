@@ -229,6 +229,102 @@ class PrintTests(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("usage:", res.stdout.lower())
 
+    def test_english_exam_auto_and_explicit_lang(self):
+        from scripts import print_exam
+
+        en_paper = {
+            "exam": "EN-v1",
+            "title": "Calculus I: Fall 2026 Final Practice Exam A (Chain Rule & Integrals)",
+            "minutes": 25,
+            "instructions": "Show all derivation steps clearly. Keep exact symbolic values for x², xⁿ, and e⁻ˣ.",
+            "questions": [
+                {
+                    "id": "Q1",
+                    "title": "Chain Rule Derivative and Tangent Line Equation",
+                    "minutes": 10,
+                    "lines": 8,
+                    "body": "Let f(x) = (2x + 1)³. Find f′(x), evaluate f′(1), and write the tangent line at x = 1.",
+                },
+                {
+                    "id": "Q2",
+                    "title": "Definite Integral vs. Geometric Area on a Sign-Changing Interval",
+                    "minutes": 15,
+                    "lines": 10,
+                    "body": "Let g(x) = 2x − 2 on [0, 3]. Find the zero, compute the definite integral, and find the total geometric area.",
+                },
+            ],
+        }
+        en_rubric = {
+            "exam": "EN-v1",
+            "total": 20,
+            "questions": {
+                "Q1": {"max": 10, "points": {"Q1a": 4, "Q1b": 6}},
+                "Q2": {"max": 10, "points": {"Q2a": 4, "Q2b": 6}},
+            },
+        }
+        en_key = {
+            "exam": "EN-v1",
+            "solutions": {
+                "Q1": {
+                    "source": "notes.md L1-2 / syllabus.md L1",
+                    "steps": "Let u = 2x + 1, so u′ = 2 and f′(x) = 6(2x + 1)². At x = 1, f′(1) = 54 and f(1) = 27.",
+                    "criteria": {
+                        "Q1a": "Applies chain rule correctly with inner derivative factor 2.",
+                        "Q1b": "Evaluates slope 54 and writes tangent line y − 27 = 54(x − 1).",
+                    },
+                    "note": "Equivalent polynomial expansion receives full credit.",
+                },
+                "Q2": {
+                    "source": "notes.md L3-4 / syllabus.md L2",
+                    "steps": "Zero at x = 1. Integral is F(3) − F(0) = 3; split-interval area is |−1| + 4 = 5.",
+                    "criteria": {
+                        "Q2a": "Finds root x = 1 and antiderivative F(x) = x² − 2x.",
+                        "Q2b": "Splits at x = 1 and computes geometric area 5 separately from signed integral 3.",
+                    },
+                    "note": "Triangle area geometry method receives equivalent credit.",
+                },
+            },
+        }
+        for name, data in (("en-p.json", en_paper), ("en-r.json", en_rubric), ("en-k.json", en_key)):
+            (self.base / name).write_text(json.dumps(data), encoding="utf-8")
+        out_dir = self.base / "en-out"
+        res = subprocess.run(
+            [sys.executable, str(ROOT / "scripts/print_exam.py"),
+             str(self.base / "en-p.json"), str(self.base / "en-r.json"),
+             "--key", str(self.base / "en-k.json"), "-o", str(out_dir)],
+            cwd=self.base, capture_output=True, encoding="utf-8",
+            env={**os.environ, "PYTHONUTF8": "1"},
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        p_pdf = PdfReader(out_dir / "papers/EN-v1.pdf")
+        k_pdf = PdfReader(out_dir / "keys/EN-v1.pdf")
+        p_txt = "".join(p.extract_text() for p in p_pdf.pages)
+        k_txt = "".join(p.extract_text() for p in k_pdf.pages)
+        self.assertNotRegex(p_txt, r"[\u4e00-\u9fff]")
+        self.assertNotRegex(k_txt, r"[\u4e00-\u9fff]")
+        self.assertIn("Student Paper", p_txt)
+        self.assertIn("Student ID", p_txt)
+        self.assertIn("Suggested 10 min", p_txt)
+        self.assertIn("Grading Key", k_txt)
+        self.assertIn("Source", k_txt)
+        self.assertIn("6 pts", k_txt)
+        for pg, x, y, _ in positioned_fragments(p_pdf) + positioned_fragments(k_pdf):
+            self.assertGreaterEqual(x, print_exam.X - 1.0)
+            self.assertLessEqual(x, print_exam.RIGHT + 1.0)
+
+        # Explicit --lang en on Chinese paper still renders cleanly with CJK font support.
+        zh_p = self.base / "zh-p.json"
+        zh_p.write_text(json.dumps(self.paper, ensure_ascii=False), encoding="utf-8")
+        override_out = self.base / "override-en"
+        res2 = subprocess.run(
+            [sys.executable, str(ROOT / "scripts/print_exam.py"),
+             str(zh_p), str(EX / "A-v1.json"), "--lang", "en", "-o", str(override_out)],
+            cwd=self.base, capture_output=True, encoding="utf-8",
+            env={**os.environ, "PYTHONUTF8": "1"},
+        )
+        self.assertEqual(res2.returncode, 0, res2.stderr)
+        self.assertIn("Student Paper", PdfReader(override_out / "papers/A-v1.pdf").pages[0].extract_text())
+
     def test_mixed_cn_en_wrapping_and_oversized_word(self):
         from scripts import print_exam
 
@@ -399,6 +495,41 @@ class BoardTests(unittest.TestCase):
             )
             self.assertNotEqual(res_bad.returncode, 0)
             self.assertIn("two decimal", res_bad.stderr)
+
+    def test_english_dashboard_auto_and_explicit_lang(self):
+        en_data = {
+            "course": "Calculus I",
+            "demo": False,
+            "snapshot": "D-3 · v2",
+            "target": 85,
+            "topics": [{"id": "T1", "name": "Chain Rule"}, {"id": "T2", "name": "Definite Integrals"}],
+            "papers": [{"id": "2025", "source": "past-2025.pdf", "complete": True,
+                        "questions": [{"id": "Q1", "topic": "T1", "points": 10, "loc": "p.1"}]}],
+            "tasks": [{"id": "P1", "name": "Drill chain rule", "minutes": 20, "detail": "Solve 3 problems", "done": False}],
+            "attempts": [{"id": "A-v1", "score": 16, "total": 20}],
+            "errors": [{"id": "A-v1 · Q2b", "topic": "T2", "reason": "Concept confusion", "lost": 4, "fix": "Split interval at zeros."}],
+        }
+        self.assertEqual(prepare(en_data)["lang"], "en")
+        html = build(en_data)
+        self.assertIn('<html lang="en">', html)
+        self.assertIn('"lang": "en"', html)
+        self.assertIn("Past-Paper Topic Heatmap", html)
+
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "en-board.html"
+            res = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/revision_board.py"),
+                 str(EX / "revision.json"), "--lang", "en", "-o", str(out)],
+                capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1"},
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            text = out.read_text(encoding="utf-8")
+            self.assertIn('<html lang="en">', text)
+            self.assertIn('"lang": "en"', text)
+
+        bad_lang = {**en_data, "lang": "fr"}
+        with self.assertRaises(ValueError):
+            prepare(bad_lang)
 
 
 if __name__ == "__main__":
