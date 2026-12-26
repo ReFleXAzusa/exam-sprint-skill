@@ -7,7 +7,7 @@
 [![License](https://img.shields.io/badge/License-MIT-7856A5)](LICENSE)
 [![Demo](https://img.shields.io/badge/Demo-14%2F20-E17639)](examples/demo-walkthrough.md)
 
-[简体中文](README.md) · **English** · [Try the paper](examples/A-v1-paper.md) · [Full walkthrough in Chinese](examples/demo-walkthrough.md)
+[简体中文](README.md) · **English**
 
 ## Ask your agent to install the skill
 
