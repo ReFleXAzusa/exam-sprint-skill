@@ -172,10 +172,23 @@ function progress(){
  txt("duration","已完成 "+used+" 分钟，共 "+all+" 分钟");
  txt("remain","剩余 "+(all-used)+" 分钟");
 }
+let syncTasksFromStorage=()=>{};
 function tasks(){
  const key="exam-sprint:v2:"+JSON.stringify([D.course,D.snapshot,D.demo]);
+ const readStoredMap=()=>{
+  const raw=localStorage.getItem(key);
+  if(!raw) return null;
+  const saved=JSON.parse(raw);
+  if(!saved||saved.version!==2||saved.course!==D.course||saved.snapshot!==D.snapshot||saved.demo!==D.demo) return null;
+  if(!saved.doneById||typeof saved.doneById!=="object"||Array.isArray(saved.doneById)) return null;
+  const clean={};
+  for(const [id,val] of Object.entries(saved.doneById)){
+   if(typeof val==="boolean") clean[id]=val;
+  }
+  return clean;
+ };
  const applyById=doneById=>{
-  if(!doneById||typeof doneById!=="object"||Array.isArray(doneById)) return false;
+  if(!doneById) return false;
   let applied=false;
   D.tasks.forEach(t=>{
    if(Object.prototype.hasOwnProperty.call(doneById,t.id)&&typeof doneById[t.id]==="boolean"){
@@ -184,20 +197,29 @@ function tasks(){
   });
   return applied;
  };
- const saveTasks=()=>{
-  const doneById=Object.fromEntries(D.tasks.map(t=>[t.id,t.done]));
+ const writeMap=doneById=>{
   localStorage.setItem(key,JSON.stringify({version:2,course:D.course,snapshot:D.snapshot,demo:D.demo,doneById}));
  };
+ const mergeAndSaveTask=(taskId,done)=>{
+  const latest=readStoredMap()||{};
+  latest[taskId]=done;
+  writeMap(latest);
+ };
+ const renderBoxes=()=>{
+  const inputs=el("tasks").querySelectorAll("input[type=checkbox]");
+  D.tasks.forEach((t,i)=>{if(inputs[i]) inputs[i].checked=t.done});
+  progress();
+ };
+ syncTasksFromStorage=()=>{
+  try{
+   const latest=readStoredMap();
+   if(latest&&applyById(latest)) renderBoxes();
+  }catch{}
+ };
  try{
-  const raw=localStorage.getItem(key);
-  let restored=false;
-  if(raw){
-   const saved=JSON.parse(raw);
-   if(saved&&saved.version===2&&saved.course===D.course&&saved.snapshot===D.snapshot&&saved.demo===D.demo){
-    restored=applyById(saved.doneById);
-   }
-  }
-  if(!restored){
+  const existing=readStoredMap();
+  const restored=existing?applyById(existing):false;
+  if(!existing&&!restored){
    const exactLegacyKey="exam-sprint:"+JSON.stringify([D.course,D.snapshot,D.demo,D.tasks]);
    const readLegacy=(k,legacyTasks)=>{
     const arr=JSON.parse(localStorage.getItem(k));
@@ -226,16 +248,17 @@ function tasks(){
     }
     if(matches.length===1) migrated=matches[0];
    }
-   if(migrated&&applyById(migrated)) saveTasks();
+   if(migrated&&applyById(migrated)) writeMap(migrated);
   }
  }catch{}
  el("tasks").innerHTML=D.tasks.map(t=>'<label class="task"><input type="checkbox" data-id="'+safe(t.id)+'" '+(t.done?"checked":"")+'><div><strong>'+safe(t.name)+'</strong><div class="small">'+safe(t.detail)+'</div></div><span class="minutes">'+t.minutes+' 分钟</span></label>').join("")||empty("暂无排期。");
  txt("saved","勾选后可导出进度，交给 Agent 继续排期。");
  el("tasks").querySelectorAll("input").forEach((b,i)=>b.onchange=()=>{
    D.tasks[i].done=b.checked;progress();
-   try{saveTasks();txt("saved","已在本机浏览器保存。跨设备请导出进度。")}
+   try{mergeAndSaveTask(D.tasks[i].id,b.checked);txt("saved","已在本机浏览器保存。跨设备请导出进度。")}
    catch{txt("saved","当前浏览器不支持保存，请导出进度。")}
  });
+ window.addEventListener("storage",e=>{if(e.key===key) syncTasksFromStorage()});
  progress();
 }
 function scores(){
@@ -275,6 +298,7 @@ el("badge").hidden=!D.demo;
 el("nav").hidden=D.historyOnly;
 el("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>view(b.dataset.tab));
 el("export").onclick=()=>{
+ syncTasksFromStorage();
  const data={...D};delete data.historyOnly;
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="exam-sprint-progress.json";a.click();

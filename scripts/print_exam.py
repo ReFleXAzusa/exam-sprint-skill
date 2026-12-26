@@ -10,22 +10,30 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-from reportlab.lib.colors import HexColor
-from reportlab.lib.pagesizes import A4
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.cidfonts import UnicodeCIDFont
-from reportlab.pdfbase.ttfonts import TTFont, TTFError
-from reportlab.pdfgen.canvas import Canvas
-
 if __package__:
     from .check_scores import read, reconcile, check
 else:
     from check_scores import read, reconcile, check
 
-W, H = A4
+W, H = 595.2755905511812, 841.8897637795276
 X, RIGHT, BOTTOM = 44, W - 44, 56
 CONTENT_W = RIGHT - X
 INK, MUTED, RULE = "#192f37", "#536873", "#d2dddf"
+
+
+def _reportlab():
+    try:
+        from reportlab.lib.colors import HexColor
+        from reportlab.lib.pagesizes import A4
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.cidfonts import UnicodeCIDFont
+        from reportlab.pdfbase.ttfonts import TTFont, TTFError
+        from reportlab.pdfgen.canvas import Canvas
+    except ImportError as exc:
+        raise ImportError(
+            'Missing optional dependency \'reportlab\'. Run: python -m pip install "reportlab>=4,<6"'
+        ) from exc
+    return HexColor, A4, pdfmetrics, UnicodeCIDFont, TTFont, TTFError, Canvas
 
 # Platform-matched (regular, bold) font families so regular and bold never mix unrelated typefaces.
 FONT_FAMILIES = [
@@ -97,6 +105,7 @@ NO_LINE_END = set("（【《『“‘([{")
 
 
 def font_setup(font=None):
+    _, _, pdfmetrics, UnicodeCIDFont, TTFont, TTFError, _ = _reportlab()
     if font:
         path = Path(font)
         if not path.is_file():
@@ -125,6 +134,7 @@ def font_setup(font=None):
 
 
 def font_cmap(face: str) -> dict[int, int] | None:
+    _, _, pdfmetrics, _, _, _, _ = _reportlab()
     font_obj = pdfmetrics.getFont(face)
     tt_face = getattr(font_obj, "face", None)
     return getattr(tt_face, "charToGlyph", None)
@@ -179,6 +189,7 @@ def text_runs(value: str, size: float) -> list[tuple[str, float, float]]:
 
 
 def measure_text(value: str, face: str, size: float) -> float:
+    _, _, pdfmetrics, _, _, _, _ = _reportlab()
     return sum(pdfmetrics.stringWidth(chunk, face, rsize) for chunk, rsize, _ in text_runs(value, size))
 
 
@@ -305,6 +316,9 @@ def _fit_size(value: str, face: str, sizes: tuple[float, ...], max_width: float)
 
 class Booklet:
     def __init__(self, paper, rubric, fonts, key=None):
+        HexColor, A4, pdfmetrics, _, _, _, Canvas = _reportlab()
+        self._HexColor = HexColor
+        self._pdfmetrics = pdfmetrics
         self.reg, self.bold = fonts
         self.paper, self.rubric, self.key = paper, rubric, key
         self.accent = "#8d4827" if key else "#00665e"
@@ -335,7 +349,7 @@ class Booklet:
                 f"Cannot fit {self.label} text in {width:.0f}pt: {clean!r}. "
                 "Shorten this label or switch to print_notes.py."
             )
-        self.c.setFillColor(HexColor(color))
+        self.c.setFillColor(self._HexColor(color))
         runs = text_runs(clean, size)
         if len(runs) == 1 and runs[0][2] == 0.0:
             self.c.setFont(face, size)
@@ -345,22 +359,22 @@ class Booklet:
         for chunk, rsize, dy in runs:
             self.c.setFont(face, rsize)
             self.c.drawString(cursor, y + dy, chunk)
-            cursor += pdfmetrics.stringWidth(chunk, face, rsize)
+            cursor += self._pdfmetrics.stringWidth(chunk, face, rsize)
 
     def rule(self, y, color=RULE):
-        self.c.setStrokeColor(HexColor(color))
+        self.c.setStrokeColor(self._HexColor(color))
         self.c.setLineWidth(.55)
         self.c.line(X, y, RIGHT, y)
 
     def tint(self, y, height):
-        self.c.setFillColor(HexColor(self.pale))
+        self.c.setFillColor(self._HexColor(self.pale))
         self.c.roundRect(X, y - height, CONTENT_W, height, 4, stroke=0, fill=1)
 
     def new_page(self, continuation=False):
         if self.page:
             self.c.showPage()
         self.page += 1
-        self.c.setFillColor(HexColor(self.accent))
+        self.c.setFillColor(self._HexColor(self.accent))
         for i in range(3):
             self.c.rect(X + 5 * i, H - 46, 3, 6 + 3 * i, stroke=0, fill=1)
         self.text(X + 21, H - 46, "EXAM SPRINT", 10, self.accent, "Helvetica-Bold")
@@ -594,8 +608,12 @@ def main():
             with path.open("xb") as stream:
                 stream.write(data)
             print(path)
-    except (ValueError, OSError, ArithmeticError, KeyError, TypeError, AttributeError, TTFError) as exc:
+    except (ValueError, OSError, ArithmeticError, KeyError, TypeError, AttributeError, ImportError) as exc:
         parser.error(str(exc))
+    except Exception as exc:
+        if type(exc).__name__ == "TTFError":
+            parser.error(str(exc))
+        raise
 
 
 if __name__ == "__main__":

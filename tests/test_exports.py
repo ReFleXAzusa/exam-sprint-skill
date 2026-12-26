@@ -1,7 +1,9 @@
 """Offline exports from frozen and synthetic course fixtures."""
+import io
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -17,6 +19,29 @@ EX = ROOT / "examples"
 
 def load(name):
     return json.loads((EX / name).read_text(encoding="utf-8"))
+
+
+def positioned_fragments(pdf: PdfReader) -> list[tuple[int, float, float, str]]:
+    """Return (page_index, x, y, text) for every non-empty drawn text fragment."""
+    items: list[tuple[int, float, float, str]] = []
+    for page_idx, page in enumerate(pdf.pages):
+        def visitor(text, cm, tm, font_dict, font_size):
+            if text and text.strip():
+                items.append((page_idx, float(tm[4]), float(tm[5]), text))
+        page.extract_text(visitor_text=visitor)
+    return items
+
+
+def reconstruct_column(fragments: list[tuple[int, float, float, str]],
+                       x_min: float, x_max: float) -> str:
+    """Reassemble wrapped text fragments belonging to a single vertical column region."""
+    selected = [
+        (pg, y, x, txt.strip())
+        for pg, x, y, txt in fragments
+        if x_min <= x <= x_max and 48.0 <= y <= 780.0
+    ]
+    selected.sort(key=lambda item: (item[0], -round(item[1], 1), item[2]))
+    return "".join(txt for _, _, _, txt in selected)
 
 
 class PrintTests(unittest.TestCase):
@@ -105,19 +130,27 @@ class PrintTests(unittest.TestCase):
 
         paper_pdf = PdfReader(out_dir / "papers/A-v1.pdf")
         key_pdf = PdfReader(out_dir / "keys/A-v1.pdf")
-        paper_text = "".join(p.extract_text() for p in paper_pdf.pages)
-        key_text = "".join(p.extract_text() for p in key_pdf.pages)
-        paper_flat = paper_text.replace("\n", "")
-        key_flat = key_text.replace("\n", "")
-        self.assertIn("高等数学（上）2026秋季期末仿真模拟卷A", paper_flat)
-        self.assertIn("空间曲线切线法平面综合计算题", paper_flat)
-        self.assertIn("Definite Integral 定积分与几何面积分段讨论综合题（MixedEN/CN）", paper_flat)
-        self.assertIn("Q10-step1-a", key_flat)
-        self.assertIn("100.25", key_flat)
-        self.assertNotIn("Q10-step1-a", paper_flat)
+        paper_frags = positioned_fragments(paper_pdf)
+        key_frags = positioned_fragments(key_pdf)
+        for pg, x, y, _ in paper_frags + key_frags:
+            self.assertGreaterEqual(x, print_exam.X - 1.0, f"left margin overflow on page {pg}: x={x}")
+            self.assertLessEqual(x, print_exam.RIGHT + 1.0, f"right margin overflow on page {pg}: x={x}")
+
+        paper_compact = re.sub(r"\s+", "", "".join(p.extract_text() for p in paper_pdf.pages))
+        key_compact = re.sub(r"\s+", "", "".join(p.extract_text() for p in key_pdf.pages))
+        key_pid_col = reconstruct_column(key_frags, print_exam.X - 1.0, print_exam.X + 125.0)
+        key_score_col = reconstruct_column(key_frags, print_exam.RIGHT - 95.0, print_exam.RIGHT + 1.0)
+        self.assertIn("高等数学（上）2026秋季期末仿真模拟卷A", paper_compact)
+        self.assertIn("空间曲线切线法平面综合计算题", paper_compact)
+        self.assertIn("DefiniteIntegral定积分与几何面积分段讨论综合题（MixedEN/CN）", paper_compact)
+        self.assertIn("Q10-step1-a", key_pid_col)
+        self.assertIn("100.25分", re.sub(r"\s+", "", key_score_col))
+        self.assertNotIn("Q10-step1-a", paper_compact)
         self.assertEqual(print_exam.positive(Decimal("20")), True)
 
     def test_multipage_long_exam_and_wrapping_point_ids(self):
+        from scripts import print_exam
+
         rubric = {"exam": "LONG-v1", "total": 100, "questions": {}}
         paper = {
             "exam": "LONG-v1",
@@ -150,6 +183,23 @@ class PrintTests(unittest.TestCase):
             }
         for name, data in (("p.json", paper), ("r.json", rubric), ("k.json", key)):
             (self.base / name).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+        def verify_pair(paper_pdf: PdfReader, key_pdf: PdfReader):
+            self.assertGreaterEqual(len(paper_pdf.pages), 3)
+            self.assertGreaterEqual(len(key_pdf.pages), 2)
+            self.assertIn("Q5", paper_pdf.pages[-1].extract_text())
+            key_frags = positioned_fragments(key_pdf)
+            for pg, x, y, _ in key_frags:
+                self.assertGreaterEqual(x, print_exam.X - 1.0)
+                self.assertLessEqual(x, print_exam.RIGHT + 1.0)
+            pid_col = reconstruct_column(key_frags, print_exam.X - 1.0, print_exam.X + 125.0)
+            score_col = re.sub(r"\s+", "", reconstruct_column(key_frags, print_exam.RIGHT - 95.0, print_exam.RIGHT + 1.0))
+            for idx in range(1, 6):
+                self.assertIn(f"Q{idx}-long-rubric-point-step-alpha", pid_col)
+                self.assertIn(f"Q{idx}-b", pid_col)
+            self.assertIn("12.5分", score_col)
+            self.assertIn("7.5分", score_col)
+
         out_dir = self.base / "multi-out"
         result = subprocess.run(
             [sys.executable, str(ROOT / "scripts/print_exam.py"),
@@ -159,14 +209,25 @@ class PrintTests(unittest.TestCase):
             env={**os.environ, "PYTHONUTF8": "1"},
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        paper_pdf = PdfReader(out_dir / "papers/LONG-v1.pdf")
-        key_pdf = PdfReader(out_dir / "keys/LONG-v1.pdf")
-        self.assertGreaterEqual(len(paper_pdf.pages), 3)
-        self.assertGreaterEqual(len(key_pdf.pages), 2)
-        self.assertIn("Q5", paper_pdf.pages[-1].extract_text())
-        key_text = "".join(p.extract_text() for p in key_pdf.pages)
-        self.assertIn("Q5-long-rubric-point-", key_text)
-        self.assertIn("step-alpha", key_text)
+        verify_pair(PdfReader(out_dir / "papers/LONG-v1.pdf"), PdfReader(out_dir / "keys/LONG-v1.pdf"))
+
+        # Verify CID fallback path independently of host-installed TrueType fonts.
+        _, _, pdfmetrics, UnicodeCIDFont, _, _, _ = print_exam._reportlab()
+        pdfmetrics.registerFont(UnicodeCIDFont("STSong-Light"))
+        p_dec = print_exam.read(self.base / "p.json")
+        r_dec = print_exam.read(self.base / "r.json")
+        k_dec = print_exam.read(self.base / "k.json")
+        cid_paper = PdfReader(io.BytesIO(print_exam.Booklet(p_dec, r_dec, ("STSong-Light", "STSong-Light")).render()))
+        cid_key = PdfReader(io.BytesIO(print_exam.Booklet(p_dec, r_dec, ("STSong-Light", "STSong-Light"), k_dec).render()))
+        verify_pair(cid_paper, cid_key)
+
+    def test_print_exam_cli_help_without_reportlab(self):
+        res = subprocess.run(
+            [sys.executable, "-S", str(ROOT / "scripts/print_exam.py"), "--help"],
+            capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1"},
+        )
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("usage:", res.stdout.lower())
 
     def test_mixed_cn_en_wrapping_and_oversized_word(self):
         from scripts import print_exam
@@ -312,6 +373,8 @@ class BoardTests(unittest.TestCase):
         self.assertIn("const peak=nums.length?fmt(Math.max(...nums)):0;", html)
         self.assertIn("exam-sprint:v2:", html)
         self.assertIn("doneById", html)
+        self.assertIn("mergeAndSaveTask", html)
+        self.assertIn("syncTasksFromStorage", html)
         self.assertIn("exam-sprint-progress.json", html)
 
         with tempfile.TemporaryDirectory() as folder:

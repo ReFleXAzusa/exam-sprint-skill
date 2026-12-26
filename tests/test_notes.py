@@ -72,17 +72,23 @@ class NotesTests(unittest.TestCase):
             self.assertAlmostEqual(float(page.mediabox.width), 595, delta=2)
 
     def test_intake_table_questionnaires_blocked(self):
-        tables = [
+        cases = [
             "| 待补充信息 | 请你填写 |\n|---|---|\n| 考试日期 | ____ |\n| 目标分数 | ____ |\n| 每天可投入时间 | ____ |",
             "| 项目 | 内容 |\n|---|---|\n| 考试日期 | ____ |\n| 目标分数 | ____ |\n| 每天可投入时间 | ____ |",
             "| Item | Your Input |\n|---|---|\n| Exam Date | ____ |\n| Target Score | ____ |",
+            "| 考试日期 | 目标分数 | 每天可投入时间 |\n|---|---|---|\n| ____ | ____ | ____ |",
+            "| 项目 | 内容 |\n|---|---|\n| 考试日期 | ____ |",
+            "能补发无穷级数这一章的讲义吗？",
+            "为了制定计划，请告诉我你的考试日期。",
+            "请上传第三章的课件。",
+            "What is your exam date?",
         ]
         with tempfile.TemporaryDirectory() as folder:
             draft = Path(folder) / "diagnosis.md"
             pdf = draft.with_suffix(".pdf")
-            for idx, table in enumerate(tables):
-                with self.subTest(idx=idx):
-                    text = "# 诊断报告\n\n第三章课件缺失。\n\n" + table + "\n"
+            for idx, snippet in enumerate(cases):
+                with self.subTest(idx=idx, snippet=snippet[:30]):
+                    text = "# 诊断报告\n\n第三章课件缺失。\n\n" + snippet + "\n"
                     draft.write_text(text, encoding="utf-8")
                     with self.assertRaisesRegex(ValueError, "chat reply"):
                         export(draft, pdf)
@@ -95,12 +101,23 @@ class NotesTests(unittest.TestCase):
             "- 待补充材料：无穷级数讲义\n"
             "- 需要补充的资料：第三章例题与作业。\n\n"
             "第三章课件缺失，暂时无法完成考点覆盖分析。\n\n"
+            "填入正确的导数，完成下表。\n\n"
+            "请你填写下列函数的导数。\n\n"
             "| 考点 | 权重 | 状态 |\n|---|---|---|\n| T3 无穷级数 | 20% | 缺失，待补充材料 |\n\n"
-            "| 参数 | 已确认值 |\n|---|---|\n| 考试日期 | 2026-06-20 |\n| 目标分数 | 85/100 |\n\n"
+            "| 参数 | 已确认值 | 备注 |\n|---|---|---|\n"
+            "| 考试日期 | 2026-06-20 | — |\n"
+            "| 目标分数 | 85/100 | — |\n\n"
             "| 姓名 | 学号 | 得分 |\n|---|---|---|\n| ____ | ____ | ____ |\n"
         )
         html = render(sample)
-        for expected in ("待补充材料：无穷级数讲义", "第三章例题与作业", "第三章课件缺失", "2026-06-20"):
+        for expected in (
+            "待补充材料：无穷级数讲义",
+            "第三章例题与作业",
+            "第三章课件缺失",
+            "填入正确的导数，完成下表。",
+            "请你填写下列函数的导数。",
+            "2026-06-20",
+        ):
             self.assertIn(expected, html)
 
     def test_currency_escaped_dollar_and_math_coexistence(self):
@@ -118,6 +135,25 @@ class NotesTests(unittest.TestCase):
         self.assertIn("售价 $100，区间 $100-$200，公式 <math", html3)
         self.assertEqual(html3.count("<math "), 1)
 
+        html4 = render("已知 $2 xy+3=5$，求 $x$。")
+        self.assertEqual(html4.count("<math "), 2)
+        self.assertNotIn("$2", html4)
+
+        html5 = render("长 $2 cm$，宽 $3 cm$。")
+        self.assertEqual(html5.count("<math "), 2)
+        self.assertNotIn("$2", html5)
+        self.assertNotIn("$3", html5)
+
+        html6 = render("成本$100（含税），利润为$x$。")
+        self.assertIn("成本$100（含税），利润为<math", html6)
+        self.assertEqual(html6.count("<math "), 1)
+        self.assertNotIn("x$", html6)
+
+        html7 = render("折后 $10.50/件，利润为$x$。")
+        self.assertIn("折后 $10.50/件，利润为<math", html7)
+        self.assertEqual(html7.count("<math "), 1)
+        self.assertNotIn("x$", html7)
+
     def test_advanced_latex_commands_preserved(self):
         sample = (
             r"行内：$\boxed{x}$、$\cancel{x}$、$\xrightarrow{n}$、$A \implies B$。"
@@ -126,7 +162,10 @@ class NotesTests(unittest.TestCase):
         )
         html = render(sample)
         self.assertEqual(html.count("<math "), 6)
-        self.assertIn("menclose", html)
+        self.assertIn('menclose notation="box"', html)
+        self.assertIn('menclose notation="updiagonalstrike"', html)
+        self.assertIn('menclose[notation~="box"]', html)
+        self.assertIn('menclose[notation~="updiagonalstrike"]', html)
 
     def test_unsupported_latex_reports_specific_command(self):
         with self.assertRaisesRegex(ValueError, r"\\nonexistentcmd"):

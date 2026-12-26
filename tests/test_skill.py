@@ -120,6 +120,19 @@ class ExtractionTests(unittest.TestCase):
             self.assertIn("S001 L1-L1", content)
         self.assertEqual((self.source / "notes.md").read_text(encoding="utf-8"), "UNIQUE_CONTENT_MARKER\n")
 
+    def test_rejects_previously_generated_index_inside_input_dir(self):
+        orig = self.source / "a.md"
+        orig.write_text("ORIG_MARKER\n", encoding="utf-8")
+        # Simulate an index previously written alongside course files via single-file input.
+        old_index = self.source / "v0.md"
+        cli("extract_courseware.py", orig, "-o", old_index, success=True)
+        external_out = self.base / "external-index.md"
+        res = cli("extract_courseware.py", self.source, "-o", external_out, success=False)
+        self.assertIn("generated source index", res.stderr)
+        self.assertFalse(external_out.exists())
+        self.assertTrue(old_index.exists())
+        self.assertEqual(orig.read_text(encoding="utf-8"), "ORIG_MARKER\n")
+
 
 class ScoreTests(unittest.TestCase):
     def setUp(self):

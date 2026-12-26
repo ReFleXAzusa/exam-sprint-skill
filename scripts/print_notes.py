@@ -23,18 +23,24 @@ INTAKE_ERROR = (
     "请把补充信息请求移到聊天回复，保留学习正文后再导出。"
 )
 
-_INTAKE_LINE_RE = re.compile(
-    r"(?:(?:还|仍)?需要(?:你|您|学生)(?:补充|提供|确认|告知|回复|上传|填写)|"
-    r"请(?:你|您)?(?:补充|提供|确认|填写|告知|告诉我|回复|上传)(?:一下)?(?:的|以下|下列|你的|您的)?"
-    r"(?:信息|资料|材料|个人情况|考试日期|考试时间|考试倒计时|目标分|目标成绩|每天可|每日可|可用时间|薄弱章节|薄弱点|薄弱项|学习情况)|"
-    r"(?:还需|尚需|需要|待)?补充(?:的)?(?:个人)?信息(?:[：:（(\s]|$)|"
-    r"(?:请你|请您)?(?:直接回复|按以下格式回复|填写以下|填入)|"
-    r"回复示例(?:[：:（(\s]|$)|"
-    r"请你填写|请您填写|等你回复|待你确认|"
-    r"(?:student intake questionnaire|information needed from you|questions for you)\b|"
-    r"please\s+(?:provide|share|confirm|tell me|reply with)\s+your\s+"
-    r"(?:exam date|target score|available (?:time|minutes)|study time|weak (?:topics|chapters)|missing (?:notes|slides|materials))\b|"
-    r"before we (?:start|proceed|build a plan),?\s*please\s+(?:share|provide|tell me)\b)",
+_INTAKE_LINE_START_RE = re.compile(
+    r"(?:(?:还需|尚需|需要|待)?补充(?:的)?(?:个人)?信息(?:[：:（(\s]|$)|"
+    r"请你填写$|请您填写$|回复示例(?:[：:（(\s]|$))",
+    re.IGNORECASE,
+)
+
+_INTAKE_SEARCH_RE = re.compile(
+    r"(?:(?:还|仍)?需要(?:你|您)(?:补充|提供|确认|告知|回复|上传|发送|填写)|"
+    r"(?:还|仍)?需要学生(?:补充|提供|确认|上传|告知)[^。！？\n]{0,12}(?:信息|资料|材料|课件|讲义|参数|情况)|"
+    r"请(?:你|您)?(?:补充|提供|确认|填写|告知|告诉我|回复|上传|发送|补发)(?:一下)?(?:的|以下|下列|你的|您的)?"
+    r"[^。！？\n]{0,14}(?:信息|个人情况|考试日期|考试时间|考试倒计时|目标分|目标成绩|每天可|每日可|可用时间|薄弱章节|薄弱点|薄弱项|学习情况|课件|讲义|大纲|笔记|真题|试卷|缺页)|"
+    r"(?:能|可以|能否|方便)(?:补发|补充|上传|发一下|发我|提供)[^。！？\n]{0,16}(?:讲义|课件|大纲|笔记|真题|资料|材料|信息|日期|时间)(?:吗|么)?[？?]|"
+    r"(?:可以直接回复|请直接回复|请按以下格式回复|等你回复|待你确认|请在聊天中回复)|"
+    r"\b(?:student intake questionnaire|information needed from you|questions for you)\b|"
+    r"\b(?:what is|when is|please\s+(?:provide|share|confirm|tell me|reply with))\s+your\s+"
+    r"(?:exam date|target score|target grade|available (?:time|minutes)|daily (?:study )?time|study time|weak (?:topics|chapters|areas)|missing (?:notes|slides|materials|syllabus))\b|"
+    r"\bplease\s+(?:upload|send|attach)\s+(?:the\s+)?(?:missing\s+)?(?:chapter\s+\w+\s+)?(?:slides|notes|syllabus|lecture\s+notes|past\s+papers)\b|"
+    r"\bbefore we (?:start|proceed|build a plan),?\s*please\s+(?:share|provide|tell me)\b)",
     re.IGNORECASE,
 )
 
@@ -43,6 +49,11 @@ _INTAKE_FIELD_RE = re.compile(
     r"每天可|每日可|每天能|可用时间|可用分钟|复习时间|薄弱章节|薄弱点|薄弱项|最不熟|已复习|当前进度|"
     r"\b(?:exam date|days left|target score|target grade|daily (?:study )?time|"
     r"available (?:time|minutes)|weak (?:topics|chapters|areas))\b)",
+    re.IGNORECASE,
+)
+
+_REMARK_COL_RE = re.compile(
+    r"^(?:备注|说明|附注|注释|notes?|remarks?|comments?)$",
     re.IGNORECASE,
 )
 
@@ -64,17 +75,16 @@ _BLOCK_MATH_PATTERN = (
 )
 
 _CURRENCY_HEAD_RE = re.compile(r"^(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
-_MATH_CONTINUATION_RE = re.compile(
-    r"^(?:\s*[+\-*/=<>^_\\|!&~%×÷±≤≥≠≈·⋅(]|"
-    r"[A-Za-z](?:[^A-Za-z]|$)|"
-    r"\s+(?:mod|div)\b)",
+_LATEX_TEXT_CMD_RE = re.compile(r"\\(?:text|mathrm|mbox|operatorname)\s*\{[^{}]*\}")
+_CJK_OR_FULLWIDTH_RE = re.compile(r"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]")
+_CURRENCY_CODE_RE = re.compile(
+    r"^\s*(?:USD|EUR|GBP|CNY|RMB|HKD|JPY|CAD|AUD)(?:[^A-Za-z0-9]|$)"
 )
-_CURRENCY_TAIL_RE = re.compile(
-    r"^(?:[\u4e00-\u9fff，。、；：！？）】》』”’]|"
-    r"[)\]}]|"
-    r"(?:USD|EUR|GBP|CNY|RMB|HKD|JPY|CAD|AUD|k|M|B)(?:[^A-Za-z0-9]|$)|"
-    r"[,;:\s]+(?:[\u4e00-\u9fff]|[A-Za-z]{2,}))",
+_UNIT_PRICE_PROSE_RE = re.compile(
+    r"^/[A-Za-z]{2,}\b(?:\s*[,;:]|\s+[A-Za-z]{2,}|$)"
 )
+_MATH_FUNCS = {"sin", "cos", "tan", "cot", "sec", "csc", "log", "ln", "exp", "sqrt", "max", "min", "mod", "div", "cm", "mm", "km", "kg", "mg", "ml", "hz"}
+_ENGLISH_PROSE_CLAUSE_RE = re.compile(r"[,;]\s*[A-Za-z]{2,}\s+[A-Za-z]{2,}")
 
 
 def _require_module(name: str, package: str | None = None):
@@ -95,7 +105,7 @@ def check_intake(text: str) -> None:
     """Flag explicit user-directed intake prompts without cutting objective study material."""
     for raw in _strip_html(text).splitlines():
         line = re.sub(r"^[\s\d.、)）(（一二三四五六七八九十：:*•\-]+", "", raw).strip()
-        if line and _INTAKE_LINE_RE.match(line):
+        if line and (_INTAKE_LINE_START_RE.match(line) or _INTAKE_SEARCH_RE.search(line)):
             raise ValueError(INTAKE_ERROR)
 
 
@@ -140,7 +150,7 @@ class _TableExtractor(HTMLParser):
 
 
 def check_intake_table(table_html: str) -> None:
-    """Reject Markdown tables that solicit student intake parameters while preserving study tables."""
+    """Reject horizontal or vertical Markdown tables soliciting student intake parameters."""
     parser = _TableExtractor()
     parser.feed(table_html)
     all_rows = parser.headers + parser.rows
@@ -148,22 +158,32 @@ def check_intake_table(table_html: str) -> None:
         for cell in row:
             check_intake(cell)
 
-    header_has_prompt = any(
-        _INTAKE_TABLE_HEADER_RE.search(cell)
-        for row in parser.headers
-        for cell in row
-    )
-    blank_intake_rows = 0
-    for row in parser.rows:
-        if len(row) < 2:
-            continue
-        has_intake_field = any(_INTAKE_FIELD_RE.search(cell) for cell in row)
-        has_blank_cell = any(_BLANK_CELL_RE.match(cell) for cell in row[1:])
-        if has_intake_field and has_blank_cell:
-            blank_intake_rows += 1
+    header_row = parser.headers[0] if parser.headers else []
+    remark_cols = {
+        idx for idx, cell in enumerate(header_row)
+        if _REMARK_COL_RE.match(cell.strip())
+    }
 
-    if blank_intake_rows >= 2 or (blank_intake_rows >= 1 and header_has_prompt):
-        raise ValueError(INTAKE_ERROR)
+    # Horizontal intake table: intake fields in header row, blank cells in data rows.
+    horizontal_intake_cols = [
+        idx for idx, cell in enumerate(header_row)
+        if _INTAKE_FIELD_RE.search(cell)
+    ]
+    if horizontal_intake_cols and parser.rows:
+        for col in horizontal_intake_cols:
+            col_cells = [row[col] for row in parser.rows if col < len(row)]
+            if col_cells and all(_BLANK_CELL_RE.match(c) for c in col_cells):
+                raise ValueError(INTAKE_ERROR)
+
+    # Vertical intake table: intake field in col 0, primary value column(s) blank (ignoring remark columns).
+    for row in parser.rows:
+        if len(row) < 2 or not _INTAKE_FIELD_RE.search(row[0]):
+            continue
+        value_cells = [cell for idx, cell in enumerate(row[1:], 1) if idx not in remark_cols]
+        if not value_cells:
+            value_cells = row[1:]
+        if all(_BLANK_CELL_RE.match(cell) for cell in value_cells):
+            raise ValueError(INTAKE_ERROR)
 
 
 def _find_unescaped(src: str, needle: str, start: int, stop_at_newline: bool = False) -> int:
@@ -182,6 +202,18 @@ def _find_unescaped(src: str, needle: str, start: int, stop_at_newline: bool = F
     return -1
 
 
+def _has_unbalanced_parens(text: str) -> bool:
+    depth = 0
+    for ch in text:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth < 0:
+                return True
+    return depth != 0
+
+
 def _looks_like_currency_span(candidate: str) -> bool:
     """Return True when a $...$ candidate starts with a currency amount followed by prose."""
     match = _CURRENCY_HEAD_RE.match(candidate)
@@ -190,9 +222,21 @@ def _looks_like_currency_span(candidate: str) -> bool:
     rest = candidate[match.end():]
     if not rest:
         return False
-    if _MATH_CONTINUATION_RE.match(rest):
-        return False
-    return bool(_CURRENCY_TAIL_RE.match(rest))
+    bare_rest = _LATEX_TEXT_CMD_RE.sub("", rest)
+    if _CJK_OR_FULLWIDTH_RE.search(bare_rest):
+        return True
+    if _has_unbalanced_parens(bare_rest):
+        return True
+    if _CURRENCY_CODE_RE.match(bare_rest):
+        return True
+    if _ENGLISH_PROSE_CLAUSE_RE.search(bare_rest):
+        return True
+    m_unit = _UNIT_PRICE_PROSE_RE.match(bare_rest)
+    if m_unit:
+        unit_word = re.match(r"^/([A-Za-z]+)", bare_rest).group(1).lower()
+        if unit_word not in _MATH_FUNCS:
+            return True
+    return False
 
 
 def _parse_block_math(block, m, state):
@@ -293,6 +337,11 @@ ul,ol{padding-left:19pt;margin:5pt 0}li{margin-bottom:3pt}hr{border:0;border-top
 code{font-family:Consolas,monospace;font-size:.92em}pre{background:#f1f6f4;padding:8pt;white-space:pre-wrap}
 math{font-family:"Cambria Math","STIX Two Math",math;font-size:1.09em}
 math[display=block]{margin:10pt auto}
+menclose[notation~="box"]{display:inline-block;border:.85pt solid currentColor;padding:1pt 3pt;margin:0 1pt;border-radius:1pt}
+menclose[notation~="updiagonalstrike"]{display:inline-block;padding:0 2pt;background:linear-gradient(to top left,transparent calc(50% - .65pt),currentColor calc(50% - .25pt),currentColor calc(50% + .25pt),transparent calc(50% + .65pt))}
+menclose[notation~="downdiagonalstrike"]{display:inline-block;padding:0 2pt;background:linear-gradient(to top right,transparent calc(50% - .65pt),currentColor calc(50% - .25pt),currentColor calc(50% + .25pt),transparent calc(50% + .65pt))}
+menclose[notation~="updiagonalstrike"][notation~="downdiagonalstrike"]{background:linear-gradient(to top left,transparent calc(50% - .65pt),currentColor calc(50% - .25pt),currentColor calc(50% + .25pt),transparent calc(50% + .65pt)),linear-gradient(to top right,transparent calc(50% - .65pt),currentColor calc(50% - .25pt),currentColor calc(50% + .25pt),transparent calc(50% + .65pt))}
+menclose[notation~="horizontalstrike"]{display:inline-block;text-decoration:line-through}
 *{print-color-adjust:exact}
 """
 
