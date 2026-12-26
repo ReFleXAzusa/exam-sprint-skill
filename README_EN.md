@@ -21,6 +21,8 @@ If you find it useful, please give [the project](https://github.com/ReFleXAzusa/
 
 Prefer [manual installation](#manual-installation)? Once installed, start a new session and ask for a three-evening study plan using the included calculus example.
 
+**Already installed?** Jump to the [command guide](#command-guide) or [copy a full study request](#try-this-request).
+
 ## What can it do?
 
 Three evenings left before your calculus exam. You have 105 minutes, the missing series chapter is worth 20%, and you just confused a definite integral with geometric area. Where should you start?
@@ -43,6 +45,35 @@ flowchart LR
   D -->|Missing evidence| A
 ```
 
+## Command guide
+
+In your agent’s chat, start with “Use Exam Sprint” and add a command and your requirements. Plain language works too. If your client intercepts a command like `/plan`, say “Use Exam Sprint to plan my revision.”
+
+| Command | What you get | Example request |
+|---|---|---|
+| `/ingest` | A comparison of your syllabus and course files, with page or line references for covered, missing and uncertain topics. | `/ingest` Compare the syllabus with these three slide decks. Which chapters are missing? |
+| `/plan` | A daily schedule, study guide and quick reference based on your time, target and weak topics. | `/plan` I have five evenings of 60 minutes each. I want 85/100 and struggle with definite integrals. |
+| `/mock` | Papers on the topics you specify. The number sets the paper count, defaulting to one. Keys stay separate until you request them or submit your answers. | `/mock 3` Use the sample format for a foundation paper, an exam-style paper and a challenge paper. |
+| `/grade` | Step-by-step credit and error analysis using the matching paper, rubric and answers. Unclear transcriptions are checked in chat. | `/grade` Here are my answers to A-v1. Show where I lost marks on each step. |
+| `/review` | New questions targeting previous mistakes, followed by a revised schedule based on your retest. | `/review` Retest only the area problems I missed yesterday. I have 30 minutes tonight. |
+| `/pdf` | A fresh A4 copy of a specific document, preserving the original. New papers already come as PDFs. | `/pdf` Re-export the A-v1 student paper with extra writing space for calculations. |
+| `/heatmap` | An interactive comparison of past papers. Switch between question counts and marks, then select a cell to see its sources. | `/heatmap` Which of these five papers tested integration by parts? |
+| `/dashboard` | An offline HTML dashboard with scores, task checkboxes, error filters and progress export. | `/dashboard` Build a dashboard from my current plan and graded attempts. |
+
+### Can I test just one section?
+
+Use `/mock 1` with a section, duration and mark total. Attach the relevant notes or refer to materials already checked in the current session.
+
+```text
+Use Exam Sprint /mock 1. Cover only Section 3.2 on the chain rule.
+Make it 20 minutes and 30 marks, with increasing difficulty.
+Show only the student paper until I submit my answers.
+```
+
+### Do I need /dashboard after every submission?
+
+**No.** Use `/dashboard` once to enable it for the course. The agent generates a new HTML file when the schedule, grades or retest results change. Generating a paper alone may leave the dashboard unchanged. Open the latest file to see changes. An older page will not refresh itself.
+
 ## Printable exams and offline progress
 
 **Answer follow-up questions in chat.** After an upload, the agent asks there for missing dates, available study time or lecture files. The PDF records coverage gaps and their impact without a questionnaire.
@@ -54,13 +85,8 @@ Try `python scripts/print_notes.py templates/study-pack.md -o .exam-sprint/previ
 
 ![Local dashboard with historical coverage, a study plan and retests](examples/dashboard-preview.png)
 
-| In-chat request | Output |
-|---|---|
-| `/pdf` Typeset my exam on A4 | A student PDF with writing space and a separate optional grading key |
-| `/heatmap` Compare past papers | Switch between question counts and marks. Click a cell to inspect evidence. Only complete papers count toward appearance rates |
-| `/dashboard` Update my study plan | A standalone HTML dashboard with checkboxes, score trends, error filters and JSON export |
-
 Try these from the repository root. The dashboard uses a separate, fictional five-paper sample. Its controls are in Chinese.
+Only complete papers count toward topic appearance rates.
 Ask your agent to map real papers and study records into the [data format](references/board-guide.md).
 
 ```sh
@@ -144,15 +170,6 @@ Map missing evidence first. Build a daily plan. Prepare three progressively hard
 Show me only the first question paper until I hand in my answers.
 ```
 
-| In-chat intent | Example |
-|---|---|
-| `/ingest` | Which objectives have no supporting slide? Include locations. |
-| `/plan` | Rework tomorrow for 45 minutes and make a formula sheet. |
-| `/mock 3` | Match the sample format. Keep the three keys separate. |
-| `/grade` | Mark A-v1 using this transcription. Flag uncertain digits. |
-| `/review` | Retest yesterday’s errors with new questions. |
-
-These phrases are interpreted within the skill. If the client reserves a slash command, use natural language.
 STEM guides retain LaTeX, units and assumptions. Essays and cases earn distinct marks for claims, facts, reasoning and limits.
 
 ## Run the local utilities
