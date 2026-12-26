@@ -7,7 +7,7 @@
 [![License](https://img.shields.io/badge/License-MIT-7856A5)](LICENSE)
 [![Demo](https://img.shields.io/badge/Demo-14%2F20-E17639)](examples/demo-walkthrough.md)
 
-**简体中文** · [English](README_EN.md) · [先做一张卷](examples/A-v1-paper.md) · [看完整复盘](examples/demo-walkthrough.md)
+**简体中文** · [English](README_EN.md)
 
 还剩三晚，只有 105 分钟。讲义漏了大纲里占 20% 的一章，昨天那道计算题又错了。今晚先做什么？
 
