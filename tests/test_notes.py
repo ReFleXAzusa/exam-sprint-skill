@@ -82,12 +82,19 @@ class NotesTests(unittest.TestCase):
             "为了制定计划，请告诉我你的考试日期。",
             "请上传第三章的课件。",
             "What is your exam date?",
+            "你的考试日期是哪一天？",
+            "你每天能投入多少分钟复习？",
+            "请补充资料：第三章讲义。",
+            "Please upload your syllabus.",
+            "| 项目 | 请填写 | 示例 |\n|---|---|---|\n| 考试日期 | ____ | 6月20日 |\n| 目标分数 | ____ | 90 |",
+            "| Field | Example | Your input |\n|---|---|---|\n| Exam date | June 20 | ____ |",
+            "| Field | Value | Example |\n|---|---|---|\n| Target score | ____ | 85 |",
         ]
         with tempfile.TemporaryDirectory() as folder:
             draft = Path(folder) / "diagnosis.md"
-            pdf = draft.with_suffix(".pdf")
             for idx, snippet in enumerate(cases):
                 with self.subTest(idx=idx, snippet=snippet[:30]):
+                    pdf = draft.with_name(f"diagnosis-{idx}.pdf")
                     text = "# 诊断报告\n\n第三章课件缺失。\n\n" + snippet + "\n"
                     draft.write_text(text, encoding="utf-8")
                     with self.assertRaisesRegex(ValueError, "chat reply"):
@@ -119,6 +126,25 @@ class NotesTests(unittest.TestCase):
             "2026-06-20",
         ):
             self.assertIn(expected, html)
+
+    def test_confirmed_values_and_teaching_examples_are_printable(self):
+        text = (
+            "| 参数 | 已确认值 | 示例 | 备注 |\n|---|---|---|---|\n| 考试日期 | 6 月 20 日 | — | — |\n\n"
+            "| Field | Your input | Example |\n|---|---|---|\n| Derivative | ____ | 2x |\n\n"
+            "填入正确的导数，完成下表。"
+        )
+        html = render(text)
+        self.assertIn("6 月 20 日", html)
+        self.assertIn("Derivative", html)
+
+    def test_inline_quotients_next_to_unit_prices(self):
+        for expr in ("1/xy", "2/ab", "1/(xy)", "3/xyz"):
+            with self.subTest(expr=expr):
+                body = render(f"Price $10.50/item, margin $x$. Compute ${expr}$.").split("<body>")[1]
+                self.assertEqual(body.count("<math "), 2)
+                self.assertEqual(body.count("$"), 1)
+                self.assertIn("$10.50/item", body)
+                self.assertIn("<mo>/</mo>", body)
 
     def test_currency_escaped_dollar_and_math_coexistence(self):
         html1 = render("成本为$100，利润为$x$。")

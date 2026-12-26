@@ -95,19 +95,25 @@ def _en_pts(value) -> str:
     return f"{value} pt" if value == 1 else f"{value} pts"
 
 
+def contains_cjk(paper: dict, key: dict | None = None) -> bool:
+    """Choose glyph coverage from the content independently of UI language."""
+    samples = [paper.get("title", ""), paper.get("instructions", "")]
+    for q in paper.get("questions", []):
+        samples.extend([q.get("id", ""), q.get("title", ""), q.get("body", "")])
+    if key is not None:
+        for sol in key.get("solutions", {}).values():
+            samples.extend([sol.get("source", ""), sol.get("steps", ""), sol.get("note", "")])
+            samples.extend(sol.get("criteria", {}).keys())
+            samples.extend(sol.get("criteria", {}).values())
+    return any(_CJK_RE.search(str(s)) for s in samples)
+
+
 def resolve_lang(paper: dict, key: dict | None = None, explicit: str | None = None) -> str:
     lang = explicit if explicit is not None else paper.get("lang")
     if lang is not None:
         check(lang in EXAM_I18N, "lang must be 'zh' or 'en'")
         return lang
-    samples = [paper.get("title", ""), paper.get("instructions", "")]
-    for q in paper.get("questions", []):
-        samples.extend([q.get("title", ""), q.get("body", "")])
-    if key is not None:
-        for sol in key.get("solutions", {}).values():
-            samples.extend([sol.get("source", ""), sol.get("steps", ""), sol.get("note", "")])
-            samples.extend(sol.get("criteria", {}).values())
-    return "zh" if any(_CJK_RE.search(str(s)) for s in samples) else "en"
+    return "zh" if contains_cjk(paper, key) else "en"
 
 SUBSCRIPTS = {
     "₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4",
@@ -661,8 +667,7 @@ def main():
         key = read(args.key) if args.key else None
         validate(paper, rubric, key)
         lang = resolve_lang(paper, key, args.lang)
-        # If English chrome is selected on a paper that still contains CJK characters, prefer CJK-capable fonts.
-        has_cjk = resolve_lang(paper, key, None) == "zh"
+        has_cjk = contains_cjk(paper, key)
         fonts = font_setup(args.font or os.environ.get("EXAM_SPRINT_FONT"), lang="zh" if has_cjk else lang)
         name = paper["exam"] + ".pdf"
         files = {args.out / "papers" / name: Booklet(paper, rubric, fonts, lang=lang).render()}

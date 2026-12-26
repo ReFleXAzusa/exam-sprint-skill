@@ -34,6 +34,9 @@ _INTAKE_LINE_START_RE = re.compile(
 _INTAKE_SEARCH_RE = re.compile(
     r"(?:(?:还|仍)?需要(?:你|您)(?:补充|提供|确认|告知|回复|上传|发送|填写)|"
     r"(?:还|仍)?需要学生(?:补充|提供|确认|上传|告知)[^。！？\n]{0,12}(?:信息|资料|材料|课件|讲义|参数|情况)|"
+    r"(?:你|您)的?(?:考试日期|考试时间|目标分数?|目标成绩)(?:是|在|定在)?(?:哪天|哪一天|几月|什么时候|多少|几分)|"
+    r"(?:你|您)(?:每天|每日)(?:能|可以|可)(?:投入|安排|拿出|复习|学习)?多少(?:分钟|小时|时间)|"
+    r"请(?:你|您)?(?:补充|上传|提供|发送)(?:以下|下列|缺少的)?(?:资料|材料)(?:[：:，。！？\s]|$)|"
     r"请(?:你|您)?(?:补充|提供|确认|填写|告知|告诉我|回复|上传|发送|补发)(?:一下)?(?:的|以下|下列|你的|您的)?"
     r"[^。！？\n]{0,14}(?:信息|个人情况|考试日期|考试时间|考试倒计时|目标分|目标成绩|每天可|每日可|可用时间|薄弱章节|薄弱点|薄弱项|学习情况|课件|讲义|大纲|笔记|真题|试卷|缺页)|"
     r"(?:能|可以|能否|方便)(?:补发|补充|上传|发一下|发我|提供)[^。！？\n]{0,16}(?:讲义|课件|大纲|笔记|真题|资料|材料|信息|日期|时间)(?:吗|么)?[？?]|"
@@ -43,7 +46,7 @@ _INTAKE_SEARCH_RE = re.compile(
     r"(?:exam date|exam\b|target score|target grade|available (?:study )?(?:time|minutes)|daily (?:study )?(?:time|minutes)|study (?:time|budget)|weak(?:est)? (?:topics?|chapters?|areas?)|missing (?:notes|slides|materials|syllabus))\b|"
     r"\bhow many\s+(?:minutes|hours|days)\s+(?:do you have|can you study)\b|"
     r"\b(?:could|can)\s+you\s+(?:please\s+)?(?:upload|share|send|attach|provide)\b[^.!?\n]{0,30}\b(?:slides|notes|syllabus|lecture|chapter|materials|past papers|exam date|target score)\b|"
-    r"\bplease\s+(?:upload|send|attach)\s+(?:the\s+)?(?:missing\s+)?(?:chapter\s+\w+\s+)?(?:slides|notes|syllabus|lecture\s+notes|past\s+papers)\b|"
+    r"\bplease\s+(?:upload|send|attach|share)\s+(?:(?:the|your)\s+)?(?:missing\s+)?(?:chapter\s+\w+\s+)?(?:slides|notes|syllabus|lecture\s+notes|past\s+papers)\b|"
     r"\bbefore we (?:start|proceed|build a plan),?\s*please\s+(?:share|provide|tell me)\b)",
     re.IGNORECASE,
 )
@@ -57,7 +60,7 @@ _INTAKE_FIELD_RE = re.compile(
 )
 
 _REMARK_COL_RE = re.compile(
-    r"^(?:备注|说明|附注|注释|notes?|remarks?|comments?)$",
+    r"^(?:备注|说明|附注|注释|示例|举例|填写示例|参考示例|notes?|remarks?|comments?|examples?|samples?)$",
     re.IGNORECASE,
 )
 
@@ -85,7 +88,8 @@ _CURRENCY_CODE_RE = re.compile(
     r"^\s*(?:USD|EUR|GBP|CNY|RMB|HKD|JPY|CAD|AUD)(?:[^A-Za-z0-9]|$)"
 )
 _UNIT_PRICE_PROSE_RE = re.compile(
-    r"^/[A-Za-z]{2,}\b(?:\s*[,;:]|\s+[A-Za-z]{2,}|$)"
+    # A complete $1/xy$ is math. A unit price needs evidence of surrounding prose.
+    r"^/[A-Za-z]{2,}\b(?:\s*[,;:]|\s+[A-Za-z]{2,})"
 )
 _MATH_FUNCS = {"sin", "cos", "tan", "cot", "sec", "csc", "log", "ln", "exp", "sqrt", "max", "min", "mod", "div", "cm", "mm", "km", "kg", "mg", "ml", "hz"}
 _ENGLISH_PROSE_CLAUSE_RE = re.compile(r"[,;]\s*[A-Za-z]{2,}\s+[A-Za-z]{2,}")
@@ -179,14 +183,15 @@ def check_intake_table(table_html: str) -> None:
             if col_cells and all(_BLANK_CELL_RE.match(c) for c in col_cells):
                 raise ValueError(INTAKE_ERROR)
 
-    # Vertical intake table: intake field in col 0, primary value column(s) blank (ignoring remark columns).
+    # Example and note columns cannot stand in for the student's response.
+    response_cols = {i for i, title in enumerate(header_row)
+                     if i and i not in remark_cols and _INTAKE_TABLE_HEADER_RE.search(title)}
     for row in parser.rows:
         if len(row) < 2 or not _INTAKE_FIELD_RE.search(row[0]):
             continue
-        value_cells = [cell for idx, cell in enumerate(row[1:], 1) if idx not in remark_cols]
-        if not value_cells:
-            value_cells = row[1:]
-        if all(_BLANK_CELL_RE.match(cell) for cell in value_cells):
+        value_cells = [cell for idx, cell in enumerate(row[1:], 1)
+                       if idx not in remark_cols and (not response_cols or idx in response_cols)]
+        if value_cells and all(_BLANK_CELL_RE.match(cell) for cell in value_cells):
             raise ValueError(INTAKE_ERROR)
 
 

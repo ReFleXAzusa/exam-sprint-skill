@@ -77,6 +77,14 @@ class PrintTests(unittest.TestCase):
             self.assertIn("Q2", text)
         self.run_pdf(success=False)
 
+    def test_english_json_lang_preserves_chinese_content(self):
+        self.paper.update(lang="en", title="Calculus I (高等数学)")
+        dest = self.run_pdf()
+        for group, label in (("papers", "Student Paper"), ("keys", "Grading Key")):
+            text = PdfReader(dest / group / "A-v1.pdf").pages[0].extract_text()
+            self.assertIn(label, text)
+            self.assertIn("高等数学", text)
+
     def test_multiple_pages_paper_only(self):
         self.paper["questions"][0]["lines"] = 75
         dest = self.run_pdf(key=False)

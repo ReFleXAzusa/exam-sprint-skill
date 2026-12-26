@@ -7,6 +7,8 @@ description: >-
   Ask for missing information in chat. Export A4 PDFs, historical topic heatmaps and offline dashboards.
   也用于打印试卷、历年真题考点热力图、复习仪表盘和进度恢复。
 license: MIT
+metadata:
+  version: "1.0.3"
 ---
 
 # Exam Sprint
