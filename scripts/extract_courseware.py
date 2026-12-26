@@ -57,21 +57,36 @@ def sections(suffix: str, data: bytes) -> Iterator[tuple[str, str]]:
 
 
 def discover(inputs: list[Path], output: Path) -> list[Path]:
+    output_resolved = output.resolve()
     found = set()
     for source in inputs:
         if source.is_symlink():
             raise ValueError(f"pass the original path instead of a symlink: {source}")
         if source.is_dir():
+            source_resolved = source.resolve()
+            if output_resolved.is_relative_to(source_resolved):
+                raise ValueError(
+                    f"output path {output} is inside input directory {source}; "
+                    "choose a separate output directory such as .exam-sprint/sources-v1.md"
+                )
             for p in source.rglob("*"):
                 if (p.suffix.lower() in FORMATS and p.is_file() and not p.is_symlink()
                         and not any(part.startswith((".", "~$")) for part in p.relative_to(source).parts)):
                     found.add(p.resolve())
         elif source.is_file() and source.suffix.lower() in FORMATS:
-            found.add(source.resolve())
+            source_resolved = source.resolve()
+            if output_resolved == source_resolved:
+                raise ValueError(
+                    f"output path {output} matches input file {source}; "
+                    "choose a separate output directory such as .exam-sprint/sources-v1.md"
+                )
+            found.add(source_resolved)
         else:
             raise ValueError(f"missing or unsupported input: {source}")
-    if output.resolve() in found:
-        raise ValueError("output is also an input, choose a separate output directory")
+    if output_resolved in found:
+        raise ValueError(
+            "output is also an input, choose a separate output directory such as .exam-sprint/sources-v1.md"
+        )
     if not found:
         raise ValueError("no .md, .pdf or .pptx files found")
     return sorted(found, key=lambda p: p.as_posix())

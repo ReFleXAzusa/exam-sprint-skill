@@ -1,10 +1,15 @@
 """Exercise the notes export path independently from exam grading."""
+import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
 from pypdf import PdfReader
 from scripts.print_notes import browser_path, export, render
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class NotesTests(unittest.TestCase):
@@ -65,3 +70,94 @@ class NotesTests(unittest.TestCase):
             page = PdfReader(output).pages[0]
             self.assertIn("Revision plan", page.extract_text())
             self.assertAlmostEqual(float(page.mediabox.width), 595, delta=2)
+
+    def test_intake_table_questionnaires_blocked(self):
+        tables = [
+            "| 待补充信息 | 请你填写 |\n|---|---|\n| 考试日期 | ____ |\n| 目标分数 | ____ |\n| 每天可投入时间 | ____ |",
+            "| 项目 | 内容 |\n|---|---|\n| 考试日期 | ____ |\n| 目标分数 | ____ |\n| 每天可投入时间 | ____ |",
+            "| Item | Your Input |\n|---|---|\n| Exam Date | ____ |\n| Target Score | ____ |",
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            draft = Path(folder) / "diagnosis.md"
+            pdf = draft.with_suffix(".pdf")
+            for idx, table in enumerate(tables):
+                with self.subTest(idx=idx):
+                    text = "# 诊断报告\n\n第三章课件缺失。\n\n" + table + "\n"
+                    draft.write_text(text, encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "chat reply"):
+                        export(draft, pdf)
+                    self.assertFalse(pdf.exists())
+                    self.assertEqual(draft.read_text(encoding="utf-8"), text)
+
+    def test_objective_gaps_and_confirmed_tables_allowed(self):
+        sample = (
+            "# 诊断报告\n\n"
+            "- 待补充材料：无穷级数讲义\n"
+            "- 需要补充的资料：第三章例题与作业。\n\n"
+            "第三章课件缺失，暂时无法完成考点覆盖分析。\n\n"
+            "| 考点 | 权重 | 状态 |\n|---|---|---|\n| T3 无穷级数 | 20% | 缺失，待补充材料 |\n\n"
+            "| 参数 | 已确认值 |\n|---|---|\n| 考试日期 | 2026-06-20 |\n| 目标分数 | 85/100 |\n\n"
+            "| 姓名 | 学号 | 得分 |\n|---|---|---|\n| ____ | ____ | ____ |\n"
+        )
+        html = render(sample)
+        for expected in ("待补充材料：无穷级数讲义", "第三章例题与作业", "第三章课件缺失", "2026-06-20"):
+            self.assertIn(expected, html)
+
+    def test_currency_escaped_dollar_and_math_coexistence(self):
+        html1 = render("成本为$100，利润为$x$。")
+        self.assertIn("成本为$100，利润为<math", html1)
+        self.assertIn("<mi>x</mi>", html1)
+        self.assertNotIn("<mn>100</mn>", html1)
+
+        html2 = render("已知 $f(x) = x^2$，求利润 $50 时的 $x$。")
+        self.assertIn("求利润 $50 时的 <math", html2)
+        self.assertNotIn("<mn>50</mn>", html2)
+        self.assertEqual(html2.count("<math "), 2)
+
+        html3 = render(r"售价 \$100，区间 $100-$200，公式 $2x + 1 = 5$。")
+        self.assertIn("售价 $100，区间 $100-$200，公式 <math", html3)
+        self.assertEqual(html3.count("<math "), 1)
+
+    def test_advanced_latex_commands_preserved(self):
+        sample = (
+            r"行内：$\boxed{x}$、$\cancel{x}$、$\xrightarrow{n}$、$A \implies B$。"
+            "\n\n$$\n\\begin{cases} x & x \\ge 0 \\\\ -x & x < 0 \\end{cases}\n$$\n\n"
+            "$$\n\\begin{align*} a &= b + c \\\\ d &= e + f \\end{align*}\n$$\n"
+        )
+        html = render(sample)
+        self.assertEqual(html.count("<math "), 6)
+        self.assertIn("menclose", html)
+
+    def test_unsupported_latex_reports_specific_command(self):
+        with self.assertRaisesRegex(ValueError, r"\\nonexistentcmd"):
+            render(r"测试公式：$\nonexistentcmd{x}$")
+
+    def test_cli_help_without_optional_dependencies(self):
+        with tempfile.TemporaryDirectory() as folder:
+            blocker = Path(folder) / "sitecustomize.py"
+            blocker.write_text(
+                "import sys\n"
+                "class _Block:\n"
+                "    def find_spec(self, name, path=None, target=None):\n"
+                "        if name.split('.')[0] in {'mistune', 'pypdf', 'latex2mathml'}:\n"
+                "            raise ModuleNotFoundError(f'blocked {name}')\n"
+                "sys.meta_path.insert(0, _Block())\n",
+                encoding="utf-8",
+            )
+            env = {**os.environ, "PYTHONPATH": folder, "PYTHONUTF8": "1"}
+            res = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/print_notes.py"), "--help"],
+                capture_output=True, encoding="utf-8", env=env,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("usage:", res.stdout.lower())
+
+            draft = Path(folder) / "sample.md"
+            draft.write_text("# Test\n\nBody", encoding="utf-8")
+            res_run = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/print_notes.py"), str(draft), "-o", str(Path(folder) / "out.pdf")],
+                capture_output=True, encoding="utf-8", env=env,
+            )
+            self.assertNotEqual(res_run.returncode, 0)
+            self.assertNotIn("Traceback", res_run.stderr)
+            self.assertIn("requirements.txt", res_run.stderr)

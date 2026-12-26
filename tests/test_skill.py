@@ -91,6 +91,35 @@ class ExtractionTests(unittest.TestCase):
         self.extract(success=False)
         self.assertFalse(self.output.exists())
 
+    def test_rejects_output_inside_input_directory(self):
+        (self.source / "notes.md").write_text("UNIQUE_MARKER\n", encoding="utf-8")
+        nested = self.source / "sub"
+        nested.mkdir()
+        candidates = [
+            self.source / "index-v1.md",
+            nested / "index-v1.md",
+            self.source / ".." / "materials" / "index-v2.md",
+            (self.source / "abs-index.md").resolve(),
+        ]
+        for out_path in candidates:
+            with self.subTest(out_path=out_path):
+                res = cli("extract_courseware.py", self.source, "-o", out_path, success=False)
+                self.assertIn(".exam-sprint", res.stderr)
+                self.assertFalse(out_path.exists())
+        self.assertEqual((self.source / "notes.md").read_text(encoding="utf-8"), "UNIQUE_MARKER\n")
+
+    def test_repeated_indexing_to_safe_directory_never_duplicates(self):
+        (self.source / "notes.md").write_text("UNIQUE_CONTENT_MARKER\n", encoding="utf-8")
+        safe_dir = self.base / ".exam-sprint"
+        for version in (1, 2, 3):
+            out_path = safe_dir / f"index-v{version}.md"
+            cli("extract_courseware.py", self.source, "-o", out_path, success=True)
+            content = out_path.read_text(encoding="utf-8")
+            self.assertEqual(content.count("UNIQUE_CONTENT_MARKER"), 1)
+            self.assertEqual(content.count("SHA-256:"), 1)
+            self.assertIn("S001 L1-L1", content)
+        self.assertEqual((self.source / "notes.md").read_text(encoding="utf-8"), "UNIQUE_CONTENT_MARKER\n")
+
 
 class ScoreTests(unittest.TestCase):
     def setUp(self):

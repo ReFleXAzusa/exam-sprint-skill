@@ -73,6 +73,150 @@ class PrintTests(unittest.TestCase):
         self.paper["questions"][0]["answer"] = "spoiler"
         self.run_pdf(success=False)
 
+    def test_long_titles_point_ids_and_high_decimal_scores(self):
+        from decimal import Decimal
+        from scripts import print_exam
+
+        self.paper["title"] = "高等数学（上）2026秋季期末仿真模拟卷A"
+        self.paper["questions"][0]["title"] = "复合函数高阶求导、隐函数微分与空间曲线切线法平面综合计算题"
+        self.paper["questions"][1]["title"] = "Definite Integral 定积分与几何面积分段讨论综合题（Mixed EN/CN）"
+        rubric = load("A-v1.json")
+        rubric["total"] = 118.25
+        rubric["questions"]["Q1"]["max"] = 108.25
+        rubric["questions"]["Q1"]["points"]["Q10-step1-a"] = 100.25
+        del rubric["questions"]["Q1"]["points"]["Q1a"]
+        self.key["solutions"]["Q1"]["criteria"]["Q10-step1-a"] = self.key["solutions"]["Q1"]["criteria"].pop("Q1a")
+
+        rubric_path = self.base / "rubric.json"
+        rubric_path.write_text(json.dumps(rubric, ensure_ascii=False), encoding="utf-8")
+        paper_path = self.base / "paper.json"
+        paper_path.write_text(json.dumps(self.paper, ensure_ascii=False), encoding="utf-8")
+        key_path = self.base / "key.json"
+        key_path.write_text(json.dumps(self.key, ensure_ascii=False), encoding="utf-8")
+        out_dir = self.base / "long-out"
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts/print_exam.py"), str(paper_path), str(rubric_path),
+             "--key", str(key_path), "-o", str(out_dir)],
+            cwd=self.base, capture_output=True, encoding="utf-8",
+            env={**os.environ, "PYTHONUTF8": "1"},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+        paper_pdf = PdfReader(out_dir / "papers/A-v1.pdf")
+        key_pdf = PdfReader(out_dir / "keys/A-v1.pdf")
+        paper_text = "".join(p.extract_text() for p in paper_pdf.pages)
+        key_text = "".join(p.extract_text() for p in key_pdf.pages)
+        paper_flat = paper_text.replace("\n", "")
+        key_flat = key_text.replace("\n", "")
+        self.assertIn("高等数学（上）2026秋季期末仿真模拟卷A", paper_flat)
+        self.assertIn("空间曲线切线法平面综合计算题", paper_flat)
+        self.assertIn("Definite Integral 定积分与几何面积分段讨论综合题（MixedEN/CN）", paper_flat)
+        self.assertIn("Q10-step1-a", key_flat)
+        self.assertIn("100.25", key_flat)
+        self.assertNotIn("Q10-step1-a", paper_flat)
+        self.assertEqual(print_exam.positive(Decimal("20")), True)
+
+    def test_multipage_long_exam_and_wrapping_point_ids(self):
+        rubric = {"exam": "LONG-v1", "total": 100, "questions": {}}
+        paper = {
+            "exam": "LONG-v1",
+            "title": "Calculus I 高等数学（上）2026秋季期末综合模拟试卷 A 卷（中英文混合超长标题测试）",
+            "minutes": 100,
+            "instructions": "请写出完整推导步骤，保留精确值。",
+            "questions": [],
+        }
+        key = {"exam": "LONG-v1", "solutions": {}}
+        for idx in range(1, 6):
+            qid = f"Q{idx}"
+            pid1 = f"Q{idx}-long-rubric-point-step-alpha"
+            pid2 = f"Q{idx}-b"
+            rubric["questions"][qid] = {"max": 20, "points": {pid1: 12.5, pid2: 7.5}}
+            paper["questions"].append({
+                "id": qid,
+                "title": f"第 {idx} 题 综合推导与计算 Mixed EN/CN Question Title {idx}",
+                "minutes": 20,
+                "lines": 18,
+                "body": f"设函数 f(x) = xⁿ + e⁻ˣ，结合 H₂O 与 SO₄²⁻ 速率模型讨论 function，derivative，integration 的性质（题 {idx}）。",
+            })
+            key["solutions"][qid] = {
+                "source": f"讲义 lec{idx}.pdf p.{idx}",
+                "steps": f"第 {idx} 题标准推导过程，包含 x²、x³、xⁿ、e⁻ˣ 等记号。",
+                "criteria": {
+                    pid1: "正确写出主要推导步骤并保留完整条件。",
+                    pid2: "代入数值完成最终计算并核对单位。",
+                },
+                "note": "等价解法同样给分。",
+            }
+        for name, data in (("p.json", paper), ("r.json", rubric), ("k.json", key)):
+            (self.base / name).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        out_dir = self.base / "multi-out"
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts/print_exam.py"),
+             str(self.base / "p.json"), str(self.base / "r.json"),
+             "--key", str(self.base / "k.json"), "-o", str(out_dir)],
+            cwd=self.base, capture_output=True, encoding="utf-8",
+            env={**os.environ, "PYTHONUTF8": "1"},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        paper_pdf = PdfReader(out_dir / "papers/LONG-v1.pdf")
+        key_pdf = PdfReader(out_dir / "keys/LONG-v1.pdf")
+        self.assertGreaterEqual(len(paper_pdf.pages), 3)
+        self.assertGreaterEqual(len(key_pdf.pages), 2)
+        self.assertIn("Q5", paper_pdf.pages[-1].extract_text())
+        key_text = "".join(p.extract_text() for p in key_pdf.pages)
+        self.assertIn("Q5-long-rubric-point-", key_text)
+        self.assertIn("step-alpha", key_text)
+
+    def test_mixed_cn_en_wrapping_and_oversized_word(self):
+        from scripts import print_exam
+
+        reg, _ = print_exam.font_setup()
+        sample = "这是一段测试文字用来测试英文单词function，derivative，integration看看是否会拆断。"
+        lines = list(print_exam.wrap(sample, reg, 10.5, 215))
+        joined_lines = "\n".join(lines)
+        for word in ("function", "derivative", "integration"):
+            self.assertIn(word, joined_lines)
+            self.assertTrue(any(word in ln for ln in lines), f"{word} was split across lines: {lines}")
+        for ln in lines:
+            self.assertLessEqual(print_exam.measure_text(ln, reg, 10.5), 215.5)
+
+        long_word = "supercalifragilisticexpialidocious1234567890abcdefghijklmnop"
+        broken = list(print_exam.wrap(long_word, reg, 10.5, 100))
+        self.assertGreater(len(broken), 1)
+        self.assertEqual("".join(broken), long_word)
+        for ln in broken:
+            self.assertLessEqual(print_exam.measure_text(ln, reg, 10.5), 100.5)
+
+    def test_super_and_subscript_width_and_chem_math_render(self):
+        from reportlab.pdfbase import pdfmetrics
+        from scripts import print_exam
+
+        reg, _ = print_exam.font_setup()
+        expr = "计算 x²、x³、xⁿ、H₂O、SO₄²⁻ 和 e⁻ˣ 的变化率。"
+        runs = print_exam.text_runs(expr, 10.5)
+        expected_w = sum(pdfmetrics.stringWidth(chunk, reg, rsize) for chunk, rsize, _ in runs)
+        self.assertAlmostEqual(print_exam.measure_text(expr, reg, 10.5), expected_w, places=4)
+
+        self.paper["questions"][0]["body"] = expr + " 其中 function，derivative，integration 均连续。"
+        dest = self.run_pdf(key=False)
+        pdf = PdfReader(dest / "papers/A-v1.pdf")
+        text = "".join(p.extract_text() for p in pdf.pages)
+        self.assertIn("H2O", text.replace(" ", ""))
+        self.assertIn("SO42-", text.replace(" ", ""))
+        self.assertIn("e-x", text.replace(" ", ""))
+        self.assertIn("xn", text.replace(" ", ""))
+
+    def test_unsupported_glyph_raises_actionable_error(self):
+        from scripts import print_exam
+
+        reg, _ = print_exam.font_setup()
+        cmap = print_exam.font_cmap(reg)
+        if cmap is None or ord("∬") in cmap:
+            self.skipTest("loaded font either uses CID fallback or supports double integral glyph")
+        with self.assertRaisesRegex(ValueError, "U\\+222C"):
+            print_exam.normalize_for_font("计算 ∬ f(x,y) dxdy", reg)
+
 
 class BoardTests(unittest.TestCase):
     def setUp(self):
@@ -127,6 +271,71 @@ class BoardTests(unittest.TestCase):
             q.update(change)
             with self.assertRaises(ValueError):
                 prepare(self.data)
+
+    def test_score_and_mark_precision_rules(self):
+        self.data["papers"][0]["questions"][0]["points"] = 0.5
+        self.data["attempts"][0]["score"] = 52.25
+        self.data["errors"][0]["lost"] = 1.75
+        prepared = prepare(self.data)
+        self.assertEqual(prepared["papers"][0]["questions"][0]["points"], 0.5)
+        self.assertEqual(prepared["attempts"][0]["score"], 52.25)
+        self.assertEqual(prepared["errors"][0]["lost"], 1.75)
+
+        for field, bad_val in [
+            (("attempts", 0, "score"), 52.123456),
+            (("papers", 0, "questions", 0, "points"), 0.125),
+            (("errors", 0, "lost"), 2.999),
+        ]:
+            broken = load("revision.json")
+            target = broken
+            for step in field[:-1]:
+                target = target[step]
+            target[field[-1]] = bad_val
+            with self.subTest(field=field, bad_val=bad_val):
+                with self.assertRaisesRegex(ValueError, "two decimal"):
+                    prepare(broken)
+
+    def test_board_html_dynamic_peak_and_stable_task_id_storage(self):
+        small = {
+            "course": "高等数学",
+            "demo": False,
+            "snapshot": "D-3 · 第 1 版",
+            "topics": [{"id": "T1", "name": "极限"}],
+            "papers": [{"id": "2025", "source": "2025.pdf", "complete": True,
+                        "questions": [{"id": "Q1", "topic": "T1", "points": 0.5, "loc": "p.1"}]}],
+            "tasks": [{"id": "P1", "name": "练习极限", "minutes": 15, "detail": "做 3 道题", "done": False}],
+            "attempts": [{"id": "A-v1", "score": 18.5, "total": 20}],
+            "errors": [{"id": "A-v1·Q1", "topic": "T1", "reason": "计算失误", "lost": 1.5, "fix": "复算"}],
+        }
+        html = build(small)
+        self.assertNotIn("Math.max(1,...matrix", html)
+        self.assertIn("const peak=nums.length?fmt(Math.max(...nums)):0;", html)
+        self.assertIn("exam-sprint:v2:", html)
+        self.assertIn("doneById", html)
+        self.assertIn("exam-sprint-progress.json", html)
+
+        with tempfile.TemporaryDirectory() as folder:
+            src = Path(folder) / "rev.json"
+            out = Path(folder) / "board.html"
+            src.write_text(json.dumps(small, ensure_ascii=False), encoding="utf-8")
+            res = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/revision_board.py"), str(src), "-o", str(out)],
+                capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1"},
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertTrue(out.is_file())
+            self.assertIn('"points": 0.5', out.read_text(encoding="utf-8"))
+
+            bad = json.loads(json.dumps(small))
+            bad["attempts"][0]["score"] = 18.1234
+            bad_src = Path(folder) / "bad.json"
+            bad_src.write_text(json.dumps(bad, ensure_ascii=False), encoding="utf-8")
+            res_bad = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/revision_board.py"), str(bad_src), "-o", str(Path(folder) / "bad.html")],
+                capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1"},
+            )
+            self.assertNotEqual(res_bad.returncode, 0)
+            self.assertIn("two decimal", res_bad.stderr)
 
 
 if __name__ == "__main__":

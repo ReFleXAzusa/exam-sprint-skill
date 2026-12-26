@@ -24,27 +24,162 @@ else:
 
 W, H = A4
 X, RIGHT, BOTTOM = 44, W - 44, 56
+CONTENT_W = RIGHT - X
 INK, MUTED, RULE = "#192f37", "#536873", "#d2dddf"
+
+# Platform-matched (regular, bold) font families so regular and bold never mix unrelated typefaces.
+FONT_FAMILIES = [
+    # Windows
+    ("C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/msyhbd.ttc"),
+    ("C:/Windows/Fonts/Deng.ttf", "C:/Windows/Fonts/Dengb.ttf"),
+    ("C:/Windows/Fonts/simhei.ttf", None),
+    # macOS
+    ("/System/Library/Fonts/PingFang.ttc", None),
+    ("/System/Library/Fonts/Hiragino Sans GB.ttc", None),
+    ("/System/Library/Fonts/STHeiti Light.ttc", "/System/Library/Fonts/STHeiti Medium.ttc"),
+    # Linux
+    ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"),
+    ("/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc"),
+    ("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc", "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc"),
+    ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", None),
+    ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", None),
+]
+
+SUBSCRIPTS = {
+    "₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4",
+    "₅": "5", "₆": "6", "₇": "7", "₈": "8", "₉": "9",
+    "₊": "+", "₋": "-", "₌": "=", "₍": "(", "₎": ")",
+    "ₐ": "a", "ₑ": "e", "ₕ": "h", "ᵢ": "i", "ⱼ": "j",
+    "ₖ": "k", "ₗ": "l", "ₘ": "m", "ₙ": "n", "ₒ": "o",
+    "ₚ": "p", "ᵣ": "r", "ₛ": "s", "ₜ": "t", "ᵤ": "u",
+    "ᵥ": "v", "ₓ": "x",
+}
+
+SUPERSCRIPTS = {
+    "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4",
+    "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9",
+    "⁺": "+", "⁻": "-", "⁼": "=", "⁽": "(", "⁾": ")",
+    "ᵃ": "a", "ᵇ": "b", "ᶜ": "c", "ᵈ": "d", "ᵉ": "e",
+    "ᶠ": "f", "ᵍ": "g", "ʰ": "h", "ⁱ": "i", "ʲ": "j",
+    "ᵏ": "k", "ˡ": "l", "ᵐ": "m", "ⁿ": "n", "ᵒ": "o",
+    "ᵖ": "p", "ʳ": "r", "ˢ": "s", "ᵗ": "t", "ᵘ": "u",
+    "ᵛ": "v", "ʷ": "w", "ˣ": "x", "ʸ": "y", "ᶻ": "z",
+    "ᵀ": "T",
+}
+
+SCRIPT_CHARS = "".join(SUBSCRIPTS) + "".join(SUPERSCRIPTS)
+SCRIPT_RE = re.compile(f"([{re.escape(SCRIPT_CHARS)}])")
+TOKEN_RE = re.compile(
+    rf"[A-Za-z0-9]+(?:[._%'\-][A-Za-z0-9]+)*[{re.escape(SCRIPT_CHARS)}]*|"
+    rf"[A-Za-z0-9_.%-]+|"
+    rf"[{re.escape(SCRIPT_CHARS)}]+|"
+    r"."
+)
+
+# Safe typography fallbacks used ONLY when the loaded TrueType font lacks a glyph.
+GLYPH_FALLBACKS = {
+    "−": "-",
+    "–": "-",
+    "—": "--",
+    "′": "'",
+    "″": "''",
+    "⋅": "·",
+    "⇒": "=>",
+    "⇐": "<=",
+    "⇔": "<=>",
+    "→": "->",
+    "←": "<-",
+    "↔": "<->",
+}
+
+NO_LINE_START = set("，。！？；、：）】》』”’,.!?;:)]}%°′″")
+NO_LINE_END = set("（【《『“‘([{")
 
 
 def font_setup(font=None):
-    normal = [font] if font else [
-        "C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/Deng.ttf",
-        "/System/Library/Fonts/STHeiti Light.ttc",
-        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"]
-    for path in normal:
-        if Path(path).is_file():
-            pdfmetrics.registerFont(TTFont("ExamText", str(path)))
-            bold = Path(path).with_name("msyhbd.ttc")
-            if not font and bold.is_file():
-                pdfmetrics.registerFont(TTFont("ExamBold", str(bold)))
-                return "ExamText", "ExamBold"
-            return "ExamText", "ExamText"
     if font:
-        raise ValueError("font file not found")
+        path = Path(font)
+        if not path.is_file():
+            raise ValueError(f"font file not found: {font}")
+        pdfmetrics.registerFont(TTFont("ExamText", str(path)))
+        return "ExamText", "ExamText"
+
+    for reg_path, bold_path in FONT_FAMILIES:
+        if not Path(reg_path).is_file():
+            continue
+        try:
+            pdfmetrics.registerFont(TTFont("ExamText", reg_path))
+        except TTFError:
+            continue
+        if bold_path and Path(bold_path).is_file():
+            try:
+                pdfmetrics.registerFont(TTFont("ExamBold", bold_path))
+                return "ExamText", "ExamBold"
+            except TTFError:
+                pass
+        return "ExamText", "ExamText"
+
     print("warning: CID fallback requires a CJK-capable PDF reader. Prefer --font.", file=sys.stderr)
     pdfmetrics.registerFont(UnicodeCIDFont("STSong-Light"))
     return "STSong-Light", "STSong-Light"
+
+
+def font_cmap(face: str) -> dict[int, int] | None:
+    font_obj = pdfmetrics.getFont(face)
+    tt_face = getattr(font_obj, "face", None)
+    return getattr(tt_face, "charToGlyph", None)
+
+
+def normalize_for_font(value: str, face: str) -> str:
+    """Resolve missing glyphs via unambiguous fallbacks or raise an actionable error."""
+    cmap = font_cmap(face)
+    if cmap is None:
+        return value
+    out = []
+    missing = []
+    for ch in value:
+        if ch in "\n\r\t " or ch in SUBSCRIPTS or ch in SUPERSCRIPTS or ord(ch) in cmap:
+            out.append(ch)
+            continue
+        fallback = GLYPH_FALLBACKS.get(ch)
+        if fallback and all(ord(c) in cmap for c in fallback):
+            out.append(fallback)
+        else:
+            missing.append(ch)
+    if missing:
+        unique = list(dict.fromkeys(missing))
+        sample = ", ".join(f"'{c}' (U+{ord(c):04X})" for c in unique[:6])
+        raise ValueError(
+            f"Current font lacks glyph(s) {sample}. "
+            "Pass --font with a font supporting these symbols, or use print_notes.py for complex LaTeX formulas."
+        )
+    return "".join(out)
+
+
+def text_runs(value: str, size: float) -> list[tuple[str, float, float]]:
+    """Split text into (chunk, run_size, dy) runs so measurement and drawing are identical."""
+    if not SCRIPT_RE.search(value):
+        return [(value, size, 0.0)]
+    runs: list[tuple[str, float, float]] = []
+    for part in SCRIPT_RE.split(value):
+        if not part:
+            continue
+        if len(part) == 1 and part in SUBSCRIPTS:
+            chunk, rsize, dy = SUBSCRIPTS[part], size * 0.72, -0.23 * size
+        elif len(part) == 1 and part in SUPERSCRIPTS:
+            chunk, rsize, dy = SUPERSCRIPTS[part], size * 0.72, 0.36 * size
+        else:
+            chunk, rsize, dy = part, size, 0.0
+        if runs and runs[-1][1] == rsize and runs[-1][2] == dy:
+            prev_text, prev_size, prev_dy = runs[-1]
+            runs[-1] = (prev_text + chunk, prev_size, prev_dy)
+        else:
+            runs.append((chunk, rsize, dy))
+    return runs
+
+
+def measure_text(value: str, face: str, size: float) -> float:
+    return sum(pdfmetrics.stringWidth(chunk, face, rsize) for chunk, rsize, _ in text_runs(value, size))
 
 
 def positive(value):
@@ -87,24 +222,85 @@ def validate(paper, rubric, key):
     check(sum(q["minutes"] for q in paper["questions"]) == paper["minutes"], "minutes differ")
 
 
-def wrap(text, font, size, width):
+def _split_oversized_token(token: str, font: str, size: float, width: float) -> list[str]:
+    pieces: list[str] = []
+    remaining = token
+    while remaining and measure_text(remaining, font, size) > width:
+        cut = 0
+        preferred = 0
+        for idx in range(1, len(remaining) + 1):
+            if measure_text(remaining[:idx], font, size) > width:
+                break
+            cut = idx
+            if remaining[idx - 1] in "-_/":
+                preferred = idx
+        split_at = preferred if preferred >= max(2, cut // 2) else max(1, cut)
+        pieces.append(remaining[:split_at])
+        remaining = remaining[split_at:]
+    if remaining:
+        pieces.append(remaining)
+    return pieces
+
+
+def wrap(text: str, font: str, size: float, width: float):
+    """Wrap mixed CN/EN text while keeping ASCII words intact and respecting kinsoku rules."""
+    if width <= 0:
+        raise ValueError("layout width must be positive")
     for paragraph in text.split("\n"):
-        line = ""
-        for chunk in re.findall(r"[a-zA-Z0-9_.%-]+|.", paragraph):
-            if pdfmetrics.stringWidth(chunk, font, size) > width:
-                chunks = list(chunk)
+        if not paragraph:
+            yield ""
+            continue
+        raw_tokens = TOKEN_RE.findall(paragraph)
+        tokens: list[str] = []
+        for tok in raw_tokens:
+            if measure_text(tok, font, size) > width:
+                tokens.extend(_split_oversized_token(tok, font, size, width))
             else:
-                chunks = [chunk]
-            for word in chunks:
-                if pdfmetrics.stringWidth(line + word, font, size) > width:
-                    carry = ""
-                    if word in "，。！？；、：）】”" and len(line) > 2:
-                        carry, line = line[-2:], line[:-2]
-                    yield line.rstrip()
-                    line = carry
-                if line or word.strip():
-                    line += word
-        yield line.rstrip()
+                tokens.append(tok)
+
+        line_tokens: list[str] = []
+        line_text = ""
+
+        for tok in tokens:
+            if not line_tokens and not tok.strip():
+                continue
+            candidate = line_text + tok
+            if line_tokens and measure_text(candidate, font, size) > width:
+                carry: list[str] = []
+                if tok in NO_LINE_START:
+                    # Keep punctuation attached to its preceding token without splitting an English word.
+                    trimmed = list(line_tokens)
+                    while trimmed and not trimmed[-1].strip():
+                        trimmed.pop()
+                    if len(trimmed) > 1:
+                        last = trimmed[-1]
+                        if measure_text(last + tok, font, size) <= width:
+                            carry = [trimmed.pop()]
+                            line_tokens = trimmed
+                elif len(line_tokens) > 1 and line_tokens[-1] in NO_LINE_END:
+                    carry = [line_tokens.pop()]
+
+                yield "".join(line_tokens).rstrip()
+                line_tokens = carry
+                line_text = "".join(line_tokens)
+                if not line_tokens and not tok.strip():
+                    continue
+                if line_tokens and measure_text(line_text + tok, font, size) > width:
+                    yield line_text.rstrip()
+                    line_tokens = []
+                    line_text = ""
+
+            line_tokens.append(tok)
+            line_text += tok
+
+        yield "".join(line_tokens).rstrip()
+
+
+def _fit_size(value: str, face: str, sizes: tuple[float, ...], max_width: float) -> float | None:
+    for size in sizes:
+        if measure_text(value, face, size) <= max_width:
+            return size
+    return None
 
 
 class Booklet:
@@ -121,24 +317,35 @@ class Booklet:
         self.page = 0
         self.current = ""
 
+    def _clean(self, value: str, face: str) -> str:
+        return normalize_for_font(value, face)
+
+    def _measure(self, value: str, face: str, size: float) -> float:
+        return measure_text(self._clean(value, face), face, size)
+
+    def _wrap(self, value: str, face: str, size: float, width: float) -> list[str]:
+        return list(wrap(self._clean(value, face), face, size, width))
+
     def text(self, x, y, value, size=10, color=INK, font=None, right=False, width=None):
         face = font or self.reg
-        if width and pdfmetrics.stringWidth(value, face, size) > width:
-            raise ValueError(f"shorten label: {value}")
+        clean = self._clean(value, face)
+        measured = measure_text(clean, face, size)
+        if width and measured > width + 0.5:
+            raise ValueError(
+                f"Cannot fit {self.label} text in {width:.0f}pt: {clean!r}. "
+                "Shorten this label or switch to print_notes.py."
+            )
         self.c.setFillColor(HexColor(color))
-        self.c.setFont(face, size)
-        if re.search("[₀-₉⁰¹²³⁴-⁹]", value):
-            if right:
-                x -= pdfmetrics.stringWidth(value, face, size)
-            for part in re.split("([₀-₉⁰¹²³⁴-⁹])", value):
-                script = "₀₁₂₃₄₅₆₇₈₉⁰¹²³⁴⁵⁶⁷⁸⁹".find(part) if len(part)==1 else -1
-                dy, scale = (0, 1) if script < 0 else (-.23 if script < 10 else .36, .72)
-                chunk = str(script % 10) if script >= 0 else part
-                self.c.setFont(face, size*scale)
-                self.c.drawString(x, y+size*dy, chunk)
-                x += pdfmetrics.stringWidth(chunk, face, size*scale)
-        else:
-            (self.c.drawRightString if right else self.c.drawString)(x, y, value)
+        runs = text_runs(clean, size)
+        if len(runs) == 1 and runs[0][2] == 0.0:
+            self.c.setFont(face, size)
+            (self.c.drawRightString if right else self.c.drawString)(x, y, clean)
+            return
+        cursor = x - measured if right else x
+        for chunk, rsize, dy in runs:
+            self.c.setFont(face, rsize)
+            self.c.drawString(cursor, y + dy, chunk)
+            cursor += pdfmetrics.stringWidth(chunk, face, rsize)
 
     def rule(self, y, color=RULE):
         self.c.setStrokeColor(HexColor(color))
@@ -147,7 +354,7 @@ class Booklet:
 
     def tint(self, y, height):
         self.c.setFillColor(HexColor(self.pale))
-        self.c.roundRect(X, y-height, RIGHT-X, height, 4, stroke=0, fill=1)
+        self.c.roundRect(X, y - height, CONTENT_W, height, 4, stroke=0, fill=1)
 
     def new_page(self, continuation=False):
         if self.page:
@@ -155,25 +362,44 @@ class Booklet:
         self.page += 1
         self.c.setFillColor(HexColor(self.accent))
         for i in range(3):
-            self.c.rect(X + 5*i, H-46, 3, 6+3*i, stroke=0, fill=1)
-        self.text(X+21, H-46, "EXAM SPRINT", 10, self.accent, "Helvetica-Bold")
-        self.text(RIGHT, H-46, self.label+"    /    "+self.paper["exam"], 10, self.accent,
-                  self.bold, True, 320)
-        self.rule(H-56, self.accent)
+            self.c.rect(X + 5 * i, H - 46, 3, 6 + 3 * i, stroke=0, fill=1)
+        self.text(X + 21, H - 46, "EXAM SPRINT", 10, self.accent, "Helvetica-Bold")
+        header_right = self.label + "    /    " + self.paper["exam"]
+        hr_size = _fit_size(self._clean(header_right, self.bold), self.bold, (10, 9, 8), 360)
+        if hr_size is None:
+            raise ValueError(f"Exam header too wide to fit on A4: {header_right!r}")
+        self.text(RIGHT, H - 46, header_right, hr_size, self.accent, self.bold, True)
+        self.rule(H - 56, self.accent)
         self.rule(43)
-        self.text(X, 27, self.paper["title"]+"    /    "+self.label, 8.5, MUTED, width=400)
+
+        footer_max_w = CONTENT_W - 44
+        footer_full = self.paper["title"] + "    /    " + self.label
+        footer_size = _fit_size(self._clean(footer_full, self.reg), self.reg, (8.5, 7.5, 7.0), footer_max_w)
+        if footer_size is not None:
+            self.text(X, 27, footer_full, footer_size, MUTED)
+        else:
+            footer_lines = self._wrap(footer_full, self.reg, 7.0, footer_max_w)
+            if len(footer_lines) <= 2:
+                self.text(X, 32, footer_lines[0], 7.0, MUTED)
+                self.text(X, 22, footer_lines[1], 7.0, MUTED)
+            else:
+                self.text(X, 27, self.paper["exam"] + "    /    " + self.label, 8.5, MUTED)
+
         self.text(RIGHT, 27, f"{self.page:02}", 10, self.accent, "Helvetica-Bold", True)
-        self.y = H-78
+        self.y = H - 78
         if continuation:
-            self.text(X, self.y, self.current+"   /   续", 10, self.accent, self.bold, width=450)
-            self.y -= 23
+            cont_lines = self._wrap(self.current + "   /   续", self.bold, 10, CONTENT_W)
+            for line in cont_lines:
+                self.text(X, self.y, line, 10, self.accent, self.bold)
+                self.y -= 15
+            self.y -= 8
 
     def ensure(self, height):
         if self.y - height < BOTTOM:
             self.new_page(True)
 
     def paragraph(self, value, size=10.5, leading=18, color=INK):
-        for line in wrap(value, self.reg, size, RIGHT-X):
+        for line in self._wrap(value, self.reg, size, CONTENT_W):
             self.ensure(leading)
             self.text(X, self.y, line, size, color)
             self.y -= leading
@@ -181,10 +407,38 @@ class Booklet:
     def heading(self):
         self.new_page()
         self.y -= 12
-        self.text(X, self.y, self.paper["title"], 21, INK, self.bold, width=333)
-        self.text(RIGHT, self.y+1, f"{self.paper['minutes']} 分钟    /    {self.rubric['total']} 分",
-                  11, self.accent, self.bold, True, 160)
-        self.y -= 28
+        meta = f"{self.paper['minutes']} 分钟    /    {self.rubric['total']} 分"
+        meta_size = _fit_size(self._clean(meta, self.bold), self.bold, (11, 10, 9), 185)
+        if meta_size is None:
+            raise ValueError(f"Duration/total label too wide for A4 header: {meta!r}")
+        meta_w = self._measure(meta, self.bold, meta_size)
+        title_w = CONTENT_W - meta_w - 16
+        if title_w < 180:
+            raise ValueError(f"Insufficient title width after duration/total badge: {meta!r}")
+
+        title = self.paper["title"]
+        single_size = _fit_size(self._clean(title, self.bold), self.bold, (21, 18, 16), title_w)
+        if single_size is not None:
+            self.text(X, self.y, title, single_size, INK, self.bold)
+            self.text(RIGHT, self.y + 1, meta, meta_size, self.accent, self.bold, True)
+            self.y -= max(28, single_size + 7)
+        else:
+            title_size, leading = 16.0, 22.0
+            title_lines = self._wrap(title, self.bold, title_size, title_w)
+            if len(title_lines) > 3:
+                title_size, leading = 14.5, 20.0
+                title_lines = self._wrap(title, self.bold, title_size, title_w)
+            if len(title_lines) > 5:
+                raise ValueError(
+                    f"Paper title requires {len(title_lines)} lines and exceeds header budget; "
+                    "please shorten the title."
+                )
+            self.text(RIGHT, self.y + 1, meta, meta_size, self.accent, self.bold, True)
+            for line in title_lines:
+                self.text(X, self.y, line, title_size, INK, self.bold)
+                self.y -= leading
+            self.y -= 6
+
         if not self.key:
             self.text(X, self.y, "姓名   ____________________          学号   ____________________          得分   __________", 10, MUTED)
             self.y -= 24
@@ -193,46 +447,111 @@ class Booklet:
             self.paragraph("按评分点逐项核对。等价过程可得分，同一错误按下列规则处理。", 10, 16, MUTED)
         self.y -= 4
 
+    def _prepare_question_banner(self, q, spec):
+        qid = q["id"]
+        tag = f"{spec['max']} 分" if self.key else f"建议 {q['minutes']} 分钟    /    {spec['max']} 分"
+        tag_size = _fit_size(self._clean(tag, self.bold), self.bold, (9.5, 9.0, 8.5), 185)
+        if tag_size is None:
+            raise ValueError(f"{qid}: score/time badge too wide: {tag!r}")
+        tag_w = self._measure(tag, self.bold, tag_size)
+        title_w = CONTENT_W - 20 - tag_w - 14
+        if title_w < 140:
+            raise ValueError(f"{qid}: insufficient width for question title alongside {tag!r}")
+
+        heading_text = qid + "    " + q["title"]
+        title_size, title_leading = 12.0, 16.5
+        title_lines = self._wrap(heading_text, self.bold, title_size, title_w)
+        if len(title_lines) > 2:
+            title_size, title_leading = 11.0, 15.5
+            title_lines = self._wrap(heading_text, self.bold, title_size, title_w)
+        if len(title_lines) > 6:
+            raise ValueError(f"{qid}: question title requires {len(title_lines)} lines; shorten the title.")
+        banner_h = max(28.0, 12.0 + len(title_lines) * title_leading)
+        return title_lines, title_size, title_leading, tag, tag_size, banner_h
+
+    def _prepare_criteria_layout(self, qid: str, spec: dict, criteria: dict):
+        score_texts = {pid: f"{cap} 分" for pid, cap in spec["points"].items()}
+        score_size = 9.0
+        max_score_w = max(self._measure(txt, self.bold, score_size) for txt in score_texts.values())
+        if max_score_w > 82:
+            score_size = 8.5
+            max_score_w = max(self._measure(txt, self.bold, score_size) for txt in score_texts.values())
+        score_col_w = max(39.0, max_score_w + 6.0)
+
+        pid_size = 9.0
+        max_pid_w = max(self._measure(pid, self.bold, pid_size) for pid in spec["points"])
+        pid_col_w = min(max(50.0, max_pid_w + 8.0), 118.0)
+
+        crit_x = X + pid_col_w + 8.0
+        crit_w = (RIGHT - score_col_w - 10.0) - crit_x
+        if crit_w < 140:
+            raise ValueError(
+                f"{qid}: rubric point IDs or score labels leave insufficient column width ({crit_w:.0f}pt). "
+                "Shorten point IDs or use print_notes.py."
+            )
+
+        rows = []
+        for pid, cap in spec["points"].items():
+            pid_lines = self._wrap(pid, self.bold, pid_size, pid_col_w - 4.0)
+            crit_lines = self._wrap(criteria[pid], self.reg, 9.5, crit_w)
+            rows.append((pid_lines, score_texts[pid], crit_lines))
+        return rows, pid_size, score_size, crit_x
+
     def question(self, q):
         qid = q["id"]
         spec = self.rubric["questions"][qid]
         self.current = qid
+
+        title_lines, title_size, title_leading, tag, tag_size, banner_h = self._prepare_question_banner(q, spec)
+        page_usable = H - 78 - BOTTOM
+
         if self.key:
             s = self.key["solutions"][qid]
-            count = lambda v, size, width: len(list(wrap(v, self.reg, size, width)))
-            height = (56 + count(s["steps"], 10.5, RIGHT-X)*18 + count(s["source"], 9, RIGHT-X)*15
-                      + count(s["note"], 9, RIGHT-X)*15
-                      + sum(9+14*count(t, 9.5, RIGHT-X-95) for t in s["criteria"].values()))
+            rows, pid_size, score_size, crit_x = self._prepare_criteria_layout(qid, spec, s["criteria"])
+            criteria_h = sum(9 + 14 * max(len(pl), len(cl)) for pl, _, cl in rows)
+            height = (banner_h + 18
+                      + len(self._wrap(s["steps"], self.reg, 10.5, CONTENT_W)) * 18
+                      + len(self._wrap("依据    " + s["source"], self.reg, 9, CONTENT_W)) * 15
+                      + 5 + criteria_h
+                      + len(self._wrap(s["note"], self.reg, 9, CONTENT_W)) * 15)
         else:
-            height = 50 + len(list(wrap(q["body"], self.reg, 10.5, RIGHT-X)))*18 + int(q["lines"])*21
-        if self.y - min(height, H-78-BOTTOM) < BOTTOM and self.y < H-78:
-            if self.y-BOTTOM < 97 or height <= H-78-BOTTOM:
+            height = banner_h + 18 + len(self._wrap(q["body"], self.reg, 10.5, CONTENT_W)) * 18 + int(q["lines"]) * 21
+
+        if self.y - min(height, page_usable) < BOTTOM and self.y < H - 78:
+            if self.y - BOTTOM < banner_h + 70 or height <= page_usable:
                 self.new_page()
-        self.tint(self.y+9, 28)
-        self.text(X+10, self.y-10, qid+"    "+q["title"], 12, self.accent, self.bold, width=330)
-        tag = f"{spec['max']} 分" if self.key else f"建议 {q['minutes']} 分钟    /    {spec['max']} 分"
-        self.text(RIGHT-10, self.y-9, tag, 9.5, self.accent, self.bold, True, 145)
-        self.y -= 39
+
+        self.tint(self.y + 9, banner_h)
+        first_baseline = self.y - 10
+        for idx, line in enumerate(title_lines):
+            self.text(X + 10, first_baseline - idx * title_leading, line, title_size, self.accent, self.bold)
+        self.text(RIGHT - 10, first_baseline + 1, tag, tag_size, self.accent, self.bold, True)
+        self.y = (self.y + 9) - banner_h - 20
+
         if not self.key:
             self.paragraph(q["body"])
             for _ in range(int(q["lines"])):
                 self.ensure(21)
-                self.rule(self.y-11)
+                self.rule(self.y - 11)
                 self.y -= 21
         else:
             self.paragraph(s["steps"])
-            self.paragraph("依据    "+s["source"], 9, 15, MUTED)
+            self.paragraph("依据    " + s["source"], 9, 15, MUTED)
             self.y -= 5
-            for pid, cap in spec["points"].items():
-                lines = list(wrap(s["criteria"][pid], self.reg, 9.5, RIGHT-X-95))
-                self.ensure(min(9+14*len(lines), 600))
-                self.text(X, self.y, pid, 9, self.accent, self.bold, width=50)
-                self.text(RIGHT, self.y, f"{cap} 分", 9, INK, self.bold, True, 39)
-                for line in lines:
-                    self.ensure(14)
-                    self.text(X+53, self.y, line, 9.5)
+            for pid_lines, score_text, crit_lines in rows:
+                line_count = max(len(pid_lines), len(crit_lines))
+                row_h = 14 * line_count + 9
+                self.ensure(min(row_h, page_usable - 30))
+                for idx in range(line_count):
+                    self.ensure(18)
+                    if idx < len(pid_lines):
+                        self.text(X, self.y, pid_lines[idx], pid_size, self.accent, self.bold)
+                    if idx == 0:
+                        self.text(RIGHT, self.y, score_text, score_size, INK, self.bold, True)
+                    if idx < len(crit_lines):
+                        self.text(crit_x, self.y, crit_lines[idx], 9.5)
                     self.y -= 14
-                self.rule(self.y+5)
+                self.rule(self.y + 5)
                 self.y -= 9
             self.paragraph(s["note"], 9, 15, MUTED)
         self.y -= 14
@@ -261,7 +580,13 @@ def main():
         name = paper["exam"] + ".pdf"
         files = {args.out / "papers" / name: Booklet(paper, rubric, fonts).render()}
         if key is not None:
-            files[args.out / "keys" / name] = Booklet(paper, rubric, fonts, key).render()
+            try:
+                files[args.out / "keys" / name] = Booklet(paper, rubric, fonts, key).render()
+            except ValueError as exc:
+                raise ValueError(
+                    f"Grading key layout failed ({exc}). "
+                    "Fix the key text or omit --key to export the student paper independently."
+                ) from exc
         for path in files:
             check(not path.exists(), f"{path} exists, choose a new output folder")
         for path, data in files.items():

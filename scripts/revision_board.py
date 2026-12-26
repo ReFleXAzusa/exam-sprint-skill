@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from decimal import Decimal
 import json
 import math
 from pathlib import Path
@@ -25,9 +26,30 @@ def label(record, name):
 
 
 def number(value, minimum=0):
-    require(type(value) in (int, float) and math.isfinite(value) and value >= minimum,
-            f"invalid number: {value}")
-    return value
+    if type(value) is Decimal:
+        require(value.is_finite(), f"invalid number: {value}")
+        dec = value
+    elif type(value) in (int, float):
+        require(math.isfinite(value), f"invalid number: {value}")
+        dec = Decimal(str(value))
+    else:
+        raise ValueError(f"invalid number: {value}")
+    min_dec = Decimal(str(minimum))
+    require(min_dec <= dec <= Decimal("1000000"), f"invalid number: {value}")
+    require(dec == dec.quantize(Decimal("0.01")), f"max two decimal places: {value}")
+    return int(dec) if dec == dec.to_integral_value() else float(dec)
+
+
+def positive_int(value):
+    if type(value) is Decimal:
+        require(value.is_finite() and value == value.to_integral_value(), f"invalid integer: {value}")
+        val = int(value)
+    elif type(value) is int:
+        val = value
+    else:
+        raise ValueError(f"invalid integer: {value}")
+    require(1 <= val <= 1_000_000, f"invalid integer: {value}")
+    return val
 
 
 def unique(rows, key):
@@ -56,7 +78,7 @@ def prepare(data, history_only=False):
             require(q["topic"] in topic_ids, "unknown question topic")
             points = q["points"]
             if points is not None:
-                number(points, 0.01)
+                points = number(points, 0.01)
             questions.append({"id": q["id"], "topic": q["topic"], "points": points,
                               "loc": label(q, "loc")})
         result["papers"].append({"id": paper["id"], "source": label(paper, "source"),
@@ -66,15 +88,16 @@ def prepare(data, history_only=False):
         return result
     target = data.get("target")
     if target is not None:
-        require(number(target) <= 100, "target is a percentage")
+        target = number(target)
+        require(target <= 100, "target is a percentage")
     result.update(snapshot=label(data, "snapshot"), target=target,
                   tasks=[], attempts=[], errors=[])
     for collection in ("tasks", "attempts", "errors"):
         unique(data.get(collection, []), "id")
     for t in data.get("tasks", []):
-        require(type(t["done"]) is bool and type(t["minutes"]) is int, "invalid task")
+        require(type(t["done"]) is bool, "invalid task")
         result["tasks"].append({"id": t["id"], "name": label(t, "name"), "done": t["done"],
-                                "minutes": number(t["minutes"], 1), "detail": label(t, "detail")})
+                                "minutes": positive_int(t["minutes"]), "detail": label(t, "detail")})
     for record in data.get("attempts", []):
         total = number(record["total"], 0.01)
         score = number(record["score"])
@@ -103,13 +126,19 @@ def main():
     args = parser.parse_args()
     try:
         require(args.output.suffix.lower() == ".html", "output must end in .html")
-        data = json.loads(args.source.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_object)
+        data = json.loads(
+            args.source.read_text(encoding="utf-8-sig"),
+            object_pairs_hook=unique_object,
+            parse_float=Decimal,
+            parse_int=Decimal,
+            parse_constant=Decimal,
+        )
         html = build(data, args.heatmap)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("x", encoding="utf-8", newline="\n") as out:
             out.write(html)
         print(args.output)
-    except (KeyError, ValueError, TypeError, OSError, OverflowError) as exc:
+    except (KeyError, ValueError, TypeError, OSError, OverflowError, ArithmeticError) as exc:
         parser.error(str(exc))
 
 

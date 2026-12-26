@@ -132,26 +132,28 @@ function heat(){
     const unknown=!q.length&&!p.complete||metric==="marks"&&q.some(x=>x.points===null);
     return {q,p,t,n:unknown?null:metric==="count"?q.length:fmt(sum(q,x=>x.points))};
  }));
- const peak=Math.max(1,...matrix.flat().map(c=>c.n||0));
- const bucket=n=>n===null?"missing":"c"+Math.ceil(n*4/peak);
+ const nums=matrix.flat().map(c=>c.n).filter(n=>n!==null&&n>0);
+ const peak=nums.length?fmt(Math.max(...nums)):0;
+ const bucket=n=>n===null?"missing":n<=0||peak<=0?"c0":"c"+Math.min(4,Math.max(1,Math.ceil(n*4/peak-1e-12)));
  let s="<table><thead><tr><th>课程考点</th>"+papers.map(p=>"<th>"+safe(p.id)+(p.complete?"":" *")+"</th>").join("")+"<th>出现率</th></tr></thead><tbody>";
  matrix.forEach((row,i)=>{
     const count=row.filter(c=>c.p.complete&&c.q.length).length;
     s+="<tr><th scope='row'>"+safe(row[0].t.name)+"</th>";
     row.forEach(({p,t,n},j)=>{
-       let value=n===null?"—":n+(!p.complete?"+":"");
+       let value=n===null?"—":fmt(n)+(!p.complete?"+":"");
        s+='<td><button class="cell '+bucket(n)+'" data-i="'+i+'" data-j="'+j+'" aria-label="'+safe(t.name+" "+p.id+" "+value+(metric==="count"?" 题":" 分"))+'">'+value+'</button></td>';
     });
     s+='<td class="freq">'+(full.length?Math.round(100*count/full.length)+"%":"—")+"</td></tr>";
  });
  el("grid").innerHTML=s+"</tbody></table>";
- el("legend").innerHTML="0 "+[0,1,2,3,4].map(i=>'<i class="c'+i+'"></i>').join("")+peak+(metric==="count"?" 题":" 分")+"　<i class='missing'></i> 未知"+(full.length!==papers.length?"　* 残卷，+ 为已知下限":"");
+ const unitLabel=metric==="count"?" 题":" 分";
+ el("legend").innerHTML="0 "+[0,1,2,3,4].map(i=>'<i class="c'+i+'"></i>').join("")+peak+unitLabel+"　<i class='missing'></i> 未知"+(full.length!==papers.length?"　* 残卷，+ 为已知下限":"");
  function inspect(button){
     const i=+button.dataset.i,j=+button.dataset.j,{p,q,t}=matrix[i][j];
     selected=[t.id,p.id];
     el("grid").querySelectorAll(".cell").forEach(b=>{b.classList.toggle("selected",b===button);b.setAttribute("aria-pressed",String(b===button))});
     el("source").innerHTML="<b>"+safe(t.name)+" · "+safe(p.id)+"</b>　"+safe(p.source)+
-       (q.length?"<ul>"+q.map(x=>"<li>"+safe(x.id)+"　"+safe(x.loc)+"　"+(x.points===null?"分值待核":x.points+" 分")+"</li>").join("")+"</ul>":"<br>"+(p.complete?"本卷未出现该考点。":"资料不全，无法判断。"));
+       (q.length?"<ul>"+q.map(x=>"<li>"+safe(x.id)+"　"+safe(x.loc)+"　"+(x.points===null?"分值待核":fmt(x.points)+" 分")+"</li>").join("")+"</ul>":"<br>"+(p.complete?"本卷未出现该考点。":"资料不全，无法判断。"));
  }
  let buttons=Array.from(el("grid").querySelectorAll(".cell"));
  buttons.forEach(b=>b.onclick=()=>inspect(b));
@@ -171,30 +173,81 @@ function progress(){
  txt("remain","剩余 "+(all-used)+" 分钟");
 }
 function tasks(){
- const key="exam-sprint:"+JSON.stringify([D.course,D.snapshot,D.demo,D.tasks]);
+ const key="exam-sprint:v2:"+JSON.stringify([D.course,D.snapshot,D.demo]);
+ const applyById=doneById=>{
+  if(!doneById||typeof doneById!=="object"||Array.isArray(doneById)) return false;
+  let applied=false;
+  D.tasks.forEach(t=>{
+   if(Object.prototype.hasOwnProperty.call(doneById,t.id)&&typeof doneById[t.id]==="boolean"){
+    t.done=doneById[t.id];applied=true;
+   }
+  });
+  return applied;
+ };
+ const saveTasks=()=>{
+  const doneById=Object.fromEntries(D.tasks.map(t=>[t.id,t.done]));
+  localStorage.setItem(key,JSON.stringify({version:2,course:D.course,snapshot:D.snapshot,demo:D.demo,doneById}));
+ };
  try{
-  const saved=JSON.parse(localStorage.getItem(key));
-  if(Array.isArray(saved)&&saved.length===D.tasks.length&&saved.every(x=>typeof x==="boolean")) D.tasks.forEach((t,i)=>t.done=saved[i]);
+  const raw=localStorage.getItem(key);
+  let restored=false;
+  if(raw){
+   const saved=JSON.parse(raw);
+   if(saved&&saved.version===2&&saved.course===D.course&&saved.snapshot===D.snapshot&&saved.demo===D.demo){
+    restored=applyById(saved.doneById);
+   }
+  }
+  if(!restored){
+   const exactLegacyKey="exam-sprint:"+JSON.stringify([D.course,D.snapshot,D.demo,D.tasks]);
+   const readLegacy=(k,legacyTasks)=>{
+    const arr=JSON.parse(localStorage.getItem(k));
+    if(!Array.isArray(arr)||arr.length!==legacyTasks.length||!arr.every(x=>typeof x==="boolean")) return null;
+    if(!legacyTasks.every(x=>x&&typeof x.id==="string"&&x.id.trim())) return null;
+    return Object.fromEntries(legacyTasks.map((lt,idx)=>[lt.id,arr[idx]]));
+   };
+   let migrated=null;
+   if(localStorage.getItem(exactLegacyKey)!==null){
+    migrated=readLegacy(exactLegacyKey,D.tasks);
+   }else{
+    const currentIds=new Set(D.tasks.map(t=>t.id));
+    const matches=[];
+    for(let idx=0;idx<localStorage.length;idx++){
+     const k=localStorage.key(idx);
+     if(!k||!k.startsWith("exam-sprint:[")) continue;
+     try{
+      const meta=JSON.parse(k.slice("exam-sprint:".length));
+      if(!Array.isArray(meta)||meta.length!==4) continue;
+      const [c,s,dm,lt]=meta;
+      if(c!==D.course||s!==D.snapshot||dm!==D.demo||!Array.isArray(lt)||!lt.length) continue;
+      if(!lt.every(x=>x&&typeof x.id==="string"&&currentIds.has(x.id))) continue;
+      const map=readLegacy(k,lt);
+      if(map) matches.push(map);
+     }catch{}
+    }
+    if(matches.length===1) migrated=matches[0];
+   }
+   if(migrated&&applyById(migrated)) saveTasks();
+  }
  }catch{}
- el("tasks").innerHTML=D.tasks.map(t=>'<label class="task"><input type="checkbox" '+(t.done?"checked":"")+'><div><strong>'+safe(t.name)+'</strong><div class="small">'+safe(t.detail)+'</div></div><span class="minutes">'+t.minutes+' 分钟</span></label>').join("")||empty("暂无排期。");
+ el("tasks").innerHTML=D.tasks.map(t=>'<label class="task"><input type="checkbox" data-id="'+safe(t.id)+'" '+(t.done?"checked":"")+'><div><strong>'+safe(t.name)+'</strong><div class="small">'+safe(t.detail)+'</div></div><span class="minutes">'+t.minutes+' 分钟</span></label>').join("")||empty("暂无排期。");
  txt("saved","勾选后可导出进度，交给 Agent 继续排期。");
  el("tasks").querySelectorAll("input").forEach((b,i)=>b.onchange=()=>{
    D.tasks[i].done=b.checked;progress();
-   try{localStorage.setItem(key,JSON.stringify(D.tasks.map(t=>t.done)));txt("saved","已在本机浏览器保存。跨设备请导出进度。")}
+   try{saveTasks();txt("saved","已在本机浏览器保存。跨设备请导出进度。")}
    catch{txt("saved","当前浏览器不支持保存，请导出进度。")}
  });
  progress();
 }
 function scores(){
  const a=D.attempts.slice(-8),v=a.map(pct),last=v.at(-1);
- el("score").innerHTML=(a.length?last+"%":"—")+(D.target===null?"":'<span class="unit">目标 '+D.target+'%</span>');
+ el("score").innerHTML=(a.length?last+"%":"—")+(D.target===null?"":'<span class="unit">目标 '+fmt(D.target)+'%</span>');
  txt("delta",a.length?safeLabel(a.at(-1)):"尚无已结算的练习");
- function safeLabel(t){return t.id+" · "+t.score+" / "+t.total+" 分"}
+ function safeLabel(t){return t.id+" · "+fmt(t.score)+" / "+fmt(t.total)+" 分"}
  if(a.length>1){
    const xy=v.map((y,i)=>[5+130*i/(v.length-1),61-y*.55]);
    el("spark").innerHTML='<svg viewBox="0 0 140 66" width="100%" height="100%" role="img" aria-label="近期得分率 '+v.join(", ")+'"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#99e6b0" stop-opacity=".42"/><stop offset="1" stop-color="#99e6b0" stop-opacity="0"/></linearGradient></defs><polygon points="5,66 '+xy.join(" ")+' 135,66" fill="url(#shade)"/><polyline fill="none" stroke="#aff2bd" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" points="'+xy.join(" ")+'"/>'+xy.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="#c7f9ca"><title>'+safe(safeLabel(a[i]))+"</title></circle>").join("")+"</svg>";
  }
- el("attempts").innerHTML=D.attempts.map(r=>'<div class="attempt"><b>'+safe(r.id)+'</b><div class="strip"><i style="width:'+pct(r)+'%"></i></div><div>'+r.score+"/"+r.total+" · "+pct(r)+"%</div></div>").join("")||empty("暂无成绩。");
+ el("attempts").innerHTML=D.attempts.map(r=>'<div class="attempt"><b>'+safe(r.id)+'</b><div class="strip"><i style="width:'+pct(r)+'%"></i></div><div>'+fmt(r.score)+"/"+fmt(r.total)+" · "+pct(r)+"%</div></div>").join("")||empty("暂无成绩。");
 }
 function errors(){
  const sorted=D.errors.slice().sort((a,b)=>b.lost-a.lost), lost=fmt(sum(sorted,e=>e.lost));
@@ -202,9 +255,9 @@ function errors(){
  const reasons=Array.from(new Set(sorted.map(e=>e.reason)));
  reasons.forEach(r=>el("reason").add(new Option(r,r)));
  el("reasons").innerHTML=reasons.map(r=>{const n=fmt(sum(sorted.filter(e=>e.reason===r),e=>e.lost));return '<i title="'+safe(r)+" "+n+' 分" style="width:'+100*n/lost+'%"></i>'}).join("");
- txt("priority",sorted.length?"单项失分最多 · "+topics.get(sorted[0].topic)+" −"+sorted[0].lost+" 分":"当前没有待复测记录");
+ txt("priority",sorted.length?"单项失分最多 · "+topics.get(sorted[0].topic)+" −"+fmt(sorted[0].lost)+" 分":"当前没有待复测记录");
  function list(){
-  el("mistakes").innerHTML=sorted.filter(e=>!el("reason").value||e.reason===el("reason").value).map(e=>'<div class="error"><b>'+safe(topics.get(e.topic))+'</b><div class="small">'+safe(e.id)+'</div><span class="pill">'+safe(e.reason)+'</span><b class="loss">−'+e.lost+' 分</b><div>'+safe(e.fix)+"</div></div>").join("")||empty("没有待复测的错题。");
+  el("mistakes").innerHTML=sorted.filter(e=>!el("reason").value||e.reason===el("reason").value).map(e=>'<div class="error"><b>'+safe(topics.get(e.topic))+'</b><div class="small">'+safe(e.id)+'</div><span class="pill">'+safe(e.reason)+'</span><b class="loss">−'+fmt(e.lost)+' 分</b><div>'+safe(e.fix)+"</div></div>").join("")||empty("没有待复测的错题。");
  }
  list();el("reason").onchange=list;
 }
