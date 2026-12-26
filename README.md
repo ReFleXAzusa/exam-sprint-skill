@@ -9,7 +9,21 @@
 
 **简体中文** · [English](README_EN.md)
 
-还剩三晚，只有 105 分钟。讲义漏了大纲里占 20% 的一章，昨天那道计算题又错了。今晚先做什么？
+## 让 Agent 帮你安装
+
+把下面这句话发给能访问 GitHub、读写本地文件的 Agent。
+
+```text
+请帮我安装 https://github.com/ReFleXAzusa/exam-sprint-skill 这个 Skill，检查依赖，并确认安装目录正确。
+```
+
+如果可以，请给[这个项目](https://github.com/ReFleXAzusa/exam-sprint-skill)点一颗 ⭐ Star。感谢支持！
+
+也可以[手动安装](#手动安装到学习项目)。安装后开一个新会话，说「用 Exam Sprint 的高等数学示例，帮我排三晚的复习计划」。
+
+## 它能帮我做什么？
+
+高数考试还剩三晚，只有 105 分钟。讲义漏了占 20% 的无穷级数，昨天又把定积分当成了面积。今晚先做什么？
 
 把大纲、课件和可用时间交给支持 Agent Skills 的助手。Exam Sprint 会指出能复习到哪里，生成带出处的学习包，分开发放题卷与解析，再根据实际丢分重新分配剩余时间。
 
@@ -60,22 +74,22 @@ python scripts/print_exam.py examples/A-v1-print.json examples/A-v1.json --key e
 
 ## 先看一次真实算分
 
-[示例课程](examples/demo-walkthrough.md)由三行大纲、三行讲义和两个自拟情境构成。试着判断这份作答该拿几分。
+[高等数学示例](examples/demo-walkthrough.md)里有一道题，要求分别算出 $g(x)=2x-2$ 在 $[0,3]$ 上的定积分和几何面积。
 
-> 「每多卖一件就多赚售价 12 元，所以利润增加 12×30=360 元。360 大于 200，建议实施。」
+> 学生写道「零点是 1，取 $F(x)=x^2-2x$。$F(3)-F(0)=3$。定积分就是面积，所以面积也是 3。」
 
 ```text
-Q2a  2/2   销量增量 30 件正确
-Q2b  0/4   售价与单位贡献混淆。讲义 L1、L3 给出 (12−7)×30=150 元
-Q2c  2/2   沿用前值，乘法和单位正确
-Q2d  2/2   沿用前值，门槛判断一致
+Q2a  2/2   零点 x = 1 正确
+Q2b  0/4   忽略变号。两段积分分别是 −1 和 4，几何面积为 1 + 4 = 5
+Q2c  2/2   原函数正确
+Q2d  2/2   定积分为 3，计算正确
 全卷 14/20  Q1 失 2 分，Q2 失 4 分
-明晚 30 分  核对缺章 4 分钟 → 经营决策 14 分钟 → 保本逆检 12 分钟
+明晚 30 分钟  核对级数讲义 4 分钟 → 积分与面积 14 分钟 → 求导与切线 12 分钟
 ```
 
 看[学生卷](examples/A-v1-paper.md) · [独立解析](examples/A-v1-key.md) · [冻结分值表](examples/A-v1.json) · [实得分](examples/A-v1-try1.json)
 
-## 安装到学习项目
+## 手动安装到学习项目
 
 下载或克隆本仓库。把干净的源码文件夹命名为 `exam-sprint-skill`，放在学习项目下。
 若 GitHub 下载解压后带 `-main`，先改名。**在学习项目根目录**选一条命令执行，适用于 PowerShell 和常见 Unix shell。
@@ -116,7 +130,7 @@ Cursor 和 Antigravity 可直接在 Agent 对话中说「使用 exam-sprint-skil
 
 ## 直接复制给 Agent
 
-**手边没课件也能试。** 在学习项目中发送「用 Exam Sprint，只读 `exam-sprint-skill/examples/syllabus.md` 和 `exam-sprint-skill/examples/notes.md`。还有三晚，分别 40、35、30 分钟。目标 80/100，保本计算最弱。先列出缺章，再给今晚的计划。」对照[演示](examples/demo-walkthrough.md)检查结果。
+**手边没课件也能试。** 在学习项目中发送「用 Exam Sprint，只读技能目录内的 `examples/syllabus.md` 和 `examples/notes.md`。还有三晚，分别 40、35、30 分钟。目标 80/100，复合函数求导最弱。先列出缺章，再给今晚的计划。」对照[演示](examples/demo-walkthrough.md)检查结果。
 
 换成自己的课程时可以这样开始。
 
@@ -168,6 +182,5 @@ python scripts/extract_courseware.py materials -o .exam-sprint/index-v2.md
 
 欢迎提交匿名、可复现的反例，尤其是等价解法、OCR 疑字与案例题不同立场。请附预期评分点和实际差异。
 运行 `python -m pip install -r tests/requirements.txt` 后执行 `python -m unittest discover -s tests -v`。
-如果这套流程帮你找到了漏复习的一章，欢迎点 Star，让更多同学找到它。
 
 [MIT License](LICENSE)

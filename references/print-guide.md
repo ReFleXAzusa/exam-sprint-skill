@@ -49,7 +49,7 @@ python scripts/print_exam.py examples/A-v1-print.json examples/A-v1.json --key e
 ## 排版和检查
 
 - 试卷脚本直接打印纯文本和 Unicode 记号，换行用 JSON 的 `\n`。不解释 LaTeX 或嵌入图片。
-  简单公式按原符号无损转为 Unicode，示例 `Q₀`、`x²`。需要分式、矩阵等 LaTeX 排版时，按冻结表逐项核对后，
+  简单公式按原符号无损转为 Unicode，示例 `x₀`、`x²`。需要分式、矩阵等 LaTeX 排版时，按冻结表逐项核对后，
   改用上面的讲义脚本分别打印题卷与解析，题卷加答题区，解析保留给分点。遇到无法忠实还原的图形或公式必须明确指出。
 - 默认优先使用系统中文字体。可传 `--font` 加本机 TrueType 字体路径，或设置 `EXAM_SPRINT_FONT`。
   无可用文件时回退到阅读器提供的中文 CID 字体；分发前优先嵌入允许使用的字体。

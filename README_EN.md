@@ -9,7 +9,21 @@
 
 [简体中文](README.md) · **English** · [Try the paper](examples/A-v1-paper.md) · [Full walkthrough in Chinese](examples/demo-walkthrough.md)
 
-Three evenings left. You have 105 minutes, a chapter worth 20% is missing from the slides, and yesterday’s calculation went wrong. What should you do first?
+## Ask your agent to install the skill
+
+Send this to an agent with GitHub access and permission to write local files.
+
+```text
+Please install the skill at https://github.com/ReFleXAzusa/exam-sprint-skill, check its dependencies and verify the installation directory.
+```
+
+If you find it useful, please give [the project](https://github.com/ReFleXAzusa/exam-sprint-skill) a ⭐ Star. Thank you!
+
+Prefer [manual installation](#manual-installation)? Once installed, start a new session and ask for a three-evening study plan using the included calculus example.
+
+## What can it do?
+
+Three evenings left before your calculus exam. You have 105 minutes, the missing series chapter is worth 20%, and you just confused a definite integral with geometric area. Where should you start?
 
 Give your agent the syllabus, course materials and available minutes. Exam Sprint maps coverage, builds a study pack, keeps solutions separate and reschedules practice using the marks you actually lost.
 
@@ -60,20 +74,22 @@ Use fresh output paths. [Printing](references/print-guide.md) supports plain tex
 
 ## What partial credit looks like
 
-The [mini-course](examples/demo-walkthrough.md) uses a fictional business case. A student writes “Each extra unit earns the selling price of 12, so 30 units add 360 in profit. That clears the 200 threshold. Proceed.”
+The [calculus walkthrough](examples/demo-walkthrough.md) asks for both the definite integral and the geometric area between $g(x)=2x-2$ and the horizontal axis on $[0,3]$.
+
+> A student writes “The zero is 1. Take $F(x)=x^2-2x$. Then $F(3)-F(0)=3$, so the area is also 3.”
 
 ```text
-Q2a  2/2  Correct increase in volume, 30 units
-Q2b  0/4  Confuses price with contribution. Notes L1 and L3 imply (12−7)×30=150
-Q2c  2/2  Correct arithmetic and units given the earlier value
-Q2d  2/2  Applies the threshold consistently to that value
+Q2a  2/2  Correct zero at x = 1
+Q2b  0/4  Missed the sign change. The two integrals are −1 and 4, so the area is 5
+Q2c  2/2  Correct antiderivative
+Q2d  2/2  The definite integral is indeed 3
 Exam 14/20, with 2 marks lost on Q1 and 4 on Q2
-Tomorrow  4 min checking the gap → 14 min on decisions → 12 min on break-even checks
+Tomorrow  4 min checking series notes → 14 min on area → 12 min on tangent lines
 ```
 
 [Student paper](examples/A-v1-paper.md) · [Worked key](examples/A-v1-key.md) · [Point caps](examples/A-v1.json) · [Awards](examples/A-v1-try1.json)
 
-## Install in a study project
+## Manual installation
 
 Download or clone this repository. Put a clean source folder named `exam-sprint-skill` inside your study project.
 Remove the `-main` suffix if present. **From the parent study project**, run one command below with Python 3.10+.
@@ -115,7 +131,7 @@ The skill directs the agent to respond in your language while retaining original
 
 ## Try this request
 
-**No course files handy?** Ask your agent to use Exam Sprint with only `exam-sprint-skill/examples/syllabus.md` and `exam-sprint-skill/examples/notes.md`. Give it three evenings of 40, 35 and 30 minutes, a target of 80/100 and a weakness in break-even calculations. Ask for the missing chapter and tonight’s plan in English. Compare with the [walkthrough](examples/demo-walkthrough.md).
+**No course files handy?** Ask your agent to use Exam Sprint with only `examples/syllabus.md` and `examples/notes.md` from its skill directory. Give it three evenings of 40, 35 and 30 minutes, a target of 80/100 and difficulty with the chain rule. Ask for the missing chapter and tonight’s plan in English. Compare with the [walkthrough](examples/demo-walkthrough.md).
 
 For your own course, start here.
 
@@ -171,6 +187,5 @@ python scripts/extract_courseware.py materials -o .exam-sprint/index-v2.md
 
 Share an anonymized case with expected and actual marks. Equivalent solutions, uncertain handwriting and alternative essay arguments are especially useful.
 Run `python -m pip install -r tests/requirements.txt` followed by `python -m unittest discover -s tests -v`.
-If this helped you catch a missing chapter, a star helps other students find it.
 
 [MIT License](LICENSE)

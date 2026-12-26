@@ -9,7 +9,7 @@ from scripts.print_notes import browser_path, export, render
 
 class NotesTests(unittest.TestCase):
     def test_table_and_math(self):
-        doc = render("# Plan\n\n| Topic | Time |\n|---|---|\n| Revise | 15 |\n\n$Q_0=\\frac{F}{p-v}$")
+        doc = render("# Plan\n\n| Topic | Time |\n|---|---|\n| Revise | 15 |\n\n$x_0=\\frac{1}{2}$")
         self.assertIn("<table>", doc)
         self.assertIn("<mfrac>", doc)
         self.assertIn("<msub>", doc)
