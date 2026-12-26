@@ -45,6 +45,8 @@ flowchart LR
 
 ## Printable exams and offline progress
 
+**Answer follow-up questions in chat.** After an upload, the agent asks there for missing dates, available study time or lecture files. The PDF records coverage gaps and their impact without a questionnaire.
+
 **A4 PDF is the default for student documents.** Plans, study guides, papers, feedback and review sheets need no extra command.
 Markdown drafts and JSON records stay internal unless requested. Interactive pages remain HTML.
 Run `python -m pip install -r requirements.txt` for all dependencies. Notes require local Chrome, Edge or Chromium.

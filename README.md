@@ -45,6 +45,8 @@ flowchart LR
 
 ## 一张试卷，一份热力图，一页复习进度
 
+**补充信息直接在聊天里问。** 上传课件后，如果还缺考试日期、每天可用时间或某章讲义，直接回复 Agent 即可。诊断报告保留考纲缺口和影响，不夹带问卷。
+
 **默认交付 A4 PDF。** 使用自然语言或 `/plan`、`/mock`、`/grade`、`/review` 时，无需额外输入 `/pdf`。
 Markdown 草稿与 JSON 进度留在内部，交互页保留 HTML。如要编辑源码，可明确要求 Markdown。
 完整安装运行 `python -m pip install -r requirements.txt`。计划和讲义排版还需要本机 Chrome、Edge 或 Chromium。

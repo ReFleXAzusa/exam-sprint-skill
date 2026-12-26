@@ -18,10 +18,40 @@ if local.is_dir():
     sys.path.append(str(local))
 
 import mistune
+from mistune.util import striptags
 from pypdf import PdfReader
 
 
+def check_intake(text):
+    """Flag explicit intake prompts without silently cutting study material."""
+    for raw in striptags(text).splitlines():
+        line = re.sub(r"^[\s\d.、)）(（一二三四五六七八九十：:]+", "", raw).strip()
+        if re.match(
+            r"(?:(?:还|仍)?需要(?:你|您|学生)(?:补充|提供|确认)|"
+            r"(?:请|待|需|需要)(?:你|您)?(?:补充|提供|确认)(?:的|以下|下列)?(?:信息|资料|材料|个人情况)|"
+            r"请(?:你|您)?(?:告诉我|回复|提供|补充|确认)(?:一下)?(?:你的|您的)?"
+            r"(?:考试日期|考试时间|目标分|目标成绩|每天可|每日可|薄弱章节)|"
+            r"(?:还需|尚需|需要|待)?补充信息(?:[：:（(]|$)|"
+            r"(?:student intake questionnaire|information needed from you|questions for you)\b)",
+            line, re.IGNORECASE,
+        ):
+            raise ValueError("Move intake questions to the chat reply before printing. "
+                             "请把补充信息请求移到聊天回复，保留学习正文后再导出。")
+
+
 class PrintRenderer(mistune.HTMLRenderer):
+    def heading(self, text, level, **attrs):
+        check_intake(text)
+        return super().heading(text, level, **attrs)
+
+    def paragraph(self, text):
+        check_intake(text)
+        return super().paragraph(text)
+
+    def list_item(self, text):
+        check_intake(text)
+        return super().list_item(text)
+
     def link(self, text, url, title=None):
         # Keep visible source labels without exposing private filesystem links.
         return text
