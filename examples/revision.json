@@ -1,0 +1,211 @@
+{
+  "course": "管理会计",
+  "snapshot": "D−3 · 第 2 版",
+  "demo": true,
+  "target": 85,
+  "topics": [
+    {
+      "id": "T1",
+      "name": "保本销量"
+    },
+    {
+      "id": "T2",
+      "name": "利润增量"
+    },
+    {
+      "id": "T3",
+      "name": "成本性态"
+    },
+    {
+      "id": "T4",
+      "name": "预算编制"
+    },
+    {
+      "id": "T5",
+      "name": "差异分析"
+    },
+    {
+      "id": "T6",
+      "name": "销售组合"
+    }
+  ],
+  "papers": [
+    {
+      "id": "2021",
+      "source": "history-demo.md",
+      "complete": true,
+      "questions": [
+        {"id":"Q1","topic":"T1","points":5,"loc":"L7"},
+        {"id":"Q2","topic":"T1","points":8,"loc":"L8"},
+        {"id":"Q3","topic":"T2","points":8,"loc":"L9"},
+        {"id":"Q4","topic":"T3","points":10,"loc":"L10"},
+        {"id":"Q5","topic":"T3","points":12,"loc":"L11"},
+        {"id":"Q6","topic":"T3","points":6,"loc":"L12"},
+        {"id":"Q7","topic":"T5","points":6,"loc":"L13"},
+        {"id":"Q8","topic":"T6","points":5,"loc":"L14"}
+      ]
+    },
+    {
+      "id": "2022",
+      "source": "history-demo.md",
+      "complete": true,
+      "questions": [
+        {"id":"Q1","topic":"T1","points":8,"loc":"L18"},
+        {"id":"Q2","topic":"T1","points":10,"loc":"L19"},
+        {"id":"Q3","topic":"T1","points":12,"loc":"L20"},
+        {"id":"Q4","topic":"T2","points":10,"loc":"L21"},
+        {"id":"Q5","topic":"T2","points":12,"loc":"L22"},
+        {"id":"Q6","topic":"T4","points":6,"loc":"L23"},
+        {"id":"Q7","topic":"T5","points":5,"loc":"L24"},
+        {"id":"Q8","topic":"T5","points":8,"loc":"L25"}
+      ]
+    },
+    {
+      "id": "2023",
+      "source": "history-demo.md",
+      "complete": false,
+      "questions": [
+        {"id":"Q1","topic":"T1","points":10,"loc":"L29"},
+        {"id":"Q2","topic":"T2","points":12,"loc":"L30"},
+        {"id":"Q3","topic":"T2","points":6,"loc":"L31"},
+        {"id":"Q4","topic":"T4","points":5,"loc":"L32"},
+        {"id":"Q5","topic":"T6","points":10,"loc":"L33"}
+      ]
+    },
+    {
+      "id": "2024",
+      "source": "history-demo.md",
+      "complete": true,
+      "questions": [
+        {"id":"Q1","topic":"T1","points":12,"loc":"L37"},
+        {"id":"Q2","topic":"T1","points":6,"loc":"L38"},
+        {"id":"Q3","topic":"T1","points":5,"loc":"L39"},
+        {"id":"Q4","topic":"T2","points":6,"loc":"L40"},
+        {"id":"Q5","topic":"T2","points":5,"loc":"L41"},
+        {"id":"Q6","topic":"T2","points":8,"loc":"L42"},
+        {"id":"Q7","topic":"T3","points":5,"loc":"L43"},
+        {"id":"Q8","topic":"T4","points":8,"loc":"L44"},
+        {"id":"Q9","topic":"T4","points":10,"loc":"L45"},
+        {"id":"Q10","topic":"T6","points":12,"loc":"L46"}
+      ]
+    },
+    {
+      "id": "2025",
+      "source": "history-demo.md",
+      "complete": true,
+      "questions": [
+        {"id":"Q1","topic":"T1","points":6,"loc":"L50"},
+        {"id":"Q2","topic":"T1","points":5,"loc":"L51"},
+        {"id":"Q3","topic":"T1","points":8,"loc":"L52"},
+        {"id":"Q4","topic":"T1","points":10,"loc":"L53"},
+        {"id":"Q5","topic":"T2","points":5,"loc":"L54"},
+        {"id":"Q6","topic":"T2","points":8,"loc":"L55"},
+        {"id":"Q7","topic":"T3","points":8,"loc":"L56"},
+        {"id":"Q8","topic":"T4","points":10,"loc":"L57"},
+        {"id":"Q9","topic":"T4","points":12,"loc":"L58"},
+        {"id":"Q10","topic":"T4","points":6,"loc":"L59"},
+        {"id":"Q11","topic":"T5","points":12,"loc":"L60"},
+        {"id":"Q12","topic":"T5","points":6,"loc":"L61"}
+      ]
+    }
+  ],
+  "attempts": [
+    {
+      "id": "摸底",
+      "score": 52,
+      "total": 100
+    },
+    {
+      "id": "练习 1",
+      "score": 61,
+      "total": 100
+    },
+    {
+      "id": "练习 2",
+      "score": 58,
+      "total": 100
+    },
+    {
+      "id": "练习 3",
+      "score": 72,
+      "total": 100
+    },
+    {
+      "id": "模拟 A",
+      "score": 76,
+      "total": 100
+    },
+    {
+      "id": "模拟 B",
+      "score": 82,
+      "total": 100
+    }
+  ],
+  "tasks": [
+    {
+      "id": "P1",
+      "name": "核对大纲缺页",
+      "minutes": 10,
+      "detail": "确认销售组合章节的课件版本。",
+      "done": true
+    },
+    {
+      "id": "P2",
+      "name": "复算保本销量",
+      "minutes": 15,
+      "detail": "做两道反向求解题，乘回核对固定成本。",
+      "done": true
+    },
+    {
+      "id": "P3",
+      "name": "利润增量变式",
+      "minutes": 20,
+      "detail": "闭卷区分售价和单位贡献，并写出建议。",
+      "done": false
+    },
+    {
+      "id": "P4",
+      "name": "复测预算编制",
+      "minutes": 25,
+      "detail": "独立完成预算表，复核期初与期末余额。",
+      "done": false
+    },
+    {
+      "id": "P5",
+      "name": "整理差异分析错题",
+      "minutes": 10,
+      "detail": "标记每步的正负号和计算依据。",
+      "done": false
+    }
+  ],
+  "errors": [
+    {
+      "id": "模拟 B · Q3b",
+      "topic": "T2",
+      "reason": "概念混淆",
+      "lost": 6,
+      "fix": "区分售价与单位贡献，重新列式。"
+    },
+    {
+      "id": "模拟 B · Q4c",
+      "topic": "T4",
+      "reason": "审题偏差",
+      "lost": 5,
+      "fix": "圈出期末余额要求，再倒推采购量。"
+    },
+    {
+      "id": "模拟 B · Q5a",
+      "topic": "T5",
+      "reason": "计算失误",
+      "lost": 4,
+      "fix": "逆向复核各项差异的符号。"
+    },
+    {
+      "id": "模拟 B · Q6b",
+      "topic": "T1",
+      "reason": "公式误用",
+      "lost": 3,
+      "fix": "先辨认保本量和销售额的单位。"
+    }
+  ]
+}

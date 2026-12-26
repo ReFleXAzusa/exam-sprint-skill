@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Exam Sprint</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{--ink:#183337;--green:#00675b;--line:#dce5e1;--muted:#607675;--soft:#edf3ef}
+body{margin:0;background:#f4f7f5;color:var(--ink);font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+button,select{cursor:pointer;font:inherit;color:inherit;border:0;background:none}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #dc7928;outline-offset:2px}
+button:hover{filter:brightness(.93)}
+header{background:white;border-bottom:1px solid var(--line)}
+main,.bar{width:min(1180px,93%);margin:auto}
+.bar,.row,.title,.controls,.filters,.tag,.summary,.action,.logo,.nav,.legend,.progress{display:flex;align-items:center}
+.row,.bar,.title,.summary,.progress{justify-content:space-between;gap:12px}
+.bar{min-height:70px}.logo{font-weight:750;letter-spacing:-.7px;font-size:21px;gap:10px}
+.logo svg{width:34px;height:34px}
+.nav{gap:24px;align-self:stretch}
+.nav button{font-size:14px;color:var(--muted);border-bottom:3px solid transparent;padding:4px 3px 1px}
+.nav button.on{font-weight:650;color:var(--green);border-color:var(--green)}
+.tag{color:var(--muted);font-size:12px;gap:8px}
+.dot{width:7px;height:7px;border-radius:50%;background:#129476}
+.title{margin:30px 0 22px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:-.6px;line-height:1.4}h2{font-size:17px;letter-spacing:-.25px}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:2px;color:var(--green);margin-bottom:5px}
+#badge,.pill{color:#73542b;background:#f9edd5;font-size:12px;border-radius:6px;padding:4px 9px;vertical-align:middle;white-space:nowrap;font-weight:500}
+.action{padding:10px 16px;border-radius:9px;color:white;background:var(--green);gap:7px;font-size:13px;font-weight:600}
+.cards,.layout{display:grid;gap:18px}
+.cards{grid-template-columns:1.15fr 1fr 1fr;margin-bottom:18px}
+.layout{grid-template-columns:minmax(0,2.15fr) minmax(305px,1fr);align-items:start}
+.card{background:white;border:1px solid var(--line);border-radius:16px;padding:22px 24px;box-shadow:0 3px 8px #1c3b3003;min-width:0}
+.cards .card{min-height:153px;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+.caption,.hint,footer,.small{font-size:12px;color:var(--muted)}.caption{font-size:13px;font-weight:550}
+.number{font-size:36px;font-weight:650;line-height:1.15;letter-spacing:-1.5px}
+.unit{font-size:14px;font-weight:400;letter-spacing:0;margin-left:6px;color:var(--muted)}
+.dark{background:#104b46;color:white;border:0;position:relative}
+.dark .caption,.dark .unit,.dark .small{color:#c6e4d9}
+.spark{width:43%;height:64px;position:absolute;right:20px;bottom:30px}
+.strip{height:7px;border-radius:10px;background:#eaf0ed;overflow:hidden;display:flex}
+.strip i{display:block;background:#1b907b;transition:width .2s}
+.warm .strip{gap:3px}.warm .strip i:nth-child(4n+1){background:#db8052}.warm .strip i:nth-child(4n+2){background:#ebb169}.warm .strip i:nth-child(4n+3){background:#5a8d85}.warm .strip i:nth-child(4n+4){background:#b4cfc0}
+.controls,.filters{gap:8px;flex-wrap:wrap}
+.filters{padding:3px;background:var(--soft);border-radius:8px;gap:1px}
+.filters button,select{font-size:12px;font-weight:500;color:var(--muted);border-radius:6px;padding:5px 10px}
+select{background:white;border:1px solid var(--line);height:34px}
+.filters button.on{background:white;box-shadow:0 1px 4px #09262115;color:var(--green);font-weight:650}
+.sub{margin:6px 0 16px}.scroll{overflow-x:auto}
+table{width:100%;border-collapse:separate;border-spacing:5px;white-space:nowrap;font-size:13px;text-align:center}
+th{font-size:12px;font-weight:500;color:var(--muted);padding:0 5px 5px}
+td{padding:0}th:first-child,td:first-child{text-align:left}
+th:first-child{position:sticky;left:0;background:white;z-index:1}
+tbody th{color:var(--ink);font-weight:550;font-size:13px;min-width:88px;padding-bottom:0}
+.cell{width:100%;min-width:55px;height:36px;border-radius:6px;font-size:13px;font-weight:600}
+.cell.selected{outline:2px solid #123f37;outline-offset:1px}
+.c0{background:#eff3f1;color:#667c79}.c1{background:#d4ebdd;color:#20564a}.c2{background:#95d2b4;color:#113f37}.c3{background:#399781;color:white}.c4{background:#106057;color:white}
+.missing{background:repeating-linear-gradient(135deg,#fff,#fff 4px,#edf0ee 4px,#edf0ee 7px);color:#73827f}
+.legend{justify-content:flex-end;gap:5px;font-size:11px;color:var(--muted);margin:10px 0}
+.legend i{width:17px;height:11px;border-radius:2px}.freq{padding:0 6px;min-width:58px;color:var(--green);font-weight:650}
+#source{font-size:12px;line-height:1.8;background:#f4f8f6;border-radius:9px;padding:12px 14px;overflow-wrap:anywhere}
+#source b{color:var(--green)}#source ul{padding-left:17px;margin:5px 0 0}
+.task{display:flex;align-items:flex-start;gap:11px;padding:15px 0;cursor:pointer;border-bottom:1px solid #e9eeeb}
+.task:last-of-type{border-bottom:none}.task strong{font-size:14px;font-weight:600}
+.task input{width:18px;height:18px;accent-color:var(--green);margin:2px 0 0;cursor:pointer;flex-shrink:0}
+.task input:checked+div strong{text-decoration:line-through;color:#738783}
+.task .small{margin-top:4px}.minutes{margin-left:auto;white-space:nowrap;font-size:12px;color:var(--muted)}
+#saved{margin-top:6px;font-size:11px;color:var(--green)}#errors{margin-top:18px}
+.error{display:grid;grid-template-columns:1fr 1fr .9fr .65fr 2.5fr;gap:10px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);font-size:13px}
+.error:last-child{border:none}.error .pill{justify-self:start}.loss{color:#a34e2c;font-weight:600}
+.empty{padding:32px 0;color:var(--muted)}
+#history{margin-top:18px}.attempt{display:grid;grid-template-columns:minmax(70px,1fr) 3fr 100px;align-items:center;gap:16px;margin:14px 0}
+footer{padding:22px 0 32px;text-align:center}
+body[data-view="heat"] .layout{display:block}
+body[data-view="heat"] .cell{height:46px}
+body[data-view="heat"] #heat{padding:28px 32px}
+body[data-view="heat"] .sub{margin-bottom:24px}
+@media(max-width:930px){
+.layout{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr}.dark{grid-column:span 2}
+.tag{display:none}.card{padding:18px}.nav{gap:14px}.title{margin:22px 0 16px}
+}
+@media(max-width:620px){
+.bar{flex-wrap:wrap;padding-top:12px;gap:4px}.nav{width:100%;height:45px;justify-content:space-between}
+h1{font-size:22px}.row{flex-wrap:wrap}.cards,.layout{gap:10px}.card,body[data-view="heat"] #heat{padding:15px}
+.cards .card{min-height:137px}.number{font-size:29px}.unit{font-size:12px}
+.action{padding:8px 11px}.error{grid-template-columns:1fr 1fr}.error div:last-child{grid-column:span 2}
+.legend{flex-wrap:wrap}.scroll{margin:0 -6px}.title{gap:10px}#badge{display:inline-block;margin-top:5px}
+}
+@media print{.action,.nav,.controls,#saved{display:none}body{background:white;print-color-adjust:exact}
+.layout,.cards{display:block}.card{break-inside:avoid;margin-bottom:12px}.scroll{overflow:visible}.cell{min-width:25px}}
+</style>
+<header><div class="bar">
+<div class="logo"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#0a6458"/><path d="M7 26V18H12V26ZM15 26V12H20V26ZM23 26V7H28V26Z" fill="#b8f1c4"/></svg>Exam Sprint</div>
+<nav class="nav" id="nav"><button data-tab="overview">学习总览</button><button data-tab="heat">真题热力图</button><button data-tab="review">成绩与错题</button></nav>
+<div class="tag"><i class="dot"></i>本地离线版</div></div></header>
+<main>
+<div class="title"><div><div class="eyebrow" id="kicker"></div><h1><span id="heading"></span> <span id="badge" hidden>虚构示例</span></h1></div>
+<button id="export" class="action"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>导出进度</button></div>
+<section class="cards" id="cards">
+<div class="card dark"><div class="caption">最近一次得分率</div><div class="number" id="score"></div><div id="delta" class="small"></div><div id="spark" class="spark"></div></div>
+<div class="card"><div class="caption">计划完成度</div><div class="number" id="rate"></div><div class="strip"><i id="bar"></i></div><div class="small" id="duration"></div></div>
+<div class="card warm"><div class="caption">待复测失分</div><div class="number" id="lost"></div><div class="strip" id="reasons"></div><div class="small" id="priority"></div></div>
+</section>
+<div class="layout" id="layout">
+<section class="card" id="heat"><div class="row"><h2>历年真题考点热力图</h2>
+<div class="controls"><select aria-label="选择试卷范围" id="range"><option value="0">全部试卷</option><option value="3">最近 3 份</option><option value="5">最近 5 份</option></select>
+<div class="filters" id="units"><button class="on" data-unit="count">题数</button><button data-unit="marks">分值</button></div></div></div>
+<p class="hint sub" id="sample"></p><div class="scroll" id="grid"></div><div class="legend" id="legend"></div>
+<div id="source" aria-live="polite"></div></section>
+<section class="card" id="plan"><div class="row"><h2>本次学习计划</h2><span class="pill" id="remain"></span></div>
+<div id="tasks"></div><div id="saved" role="status"></div></section>
+</div>
+<section class="card" id="history" hidden><h2>历次得分率</h2><p class="hint sub">按提交顺序排列，仅含已结算的练习。不同范围的分数不能直接比较。</p><div id="attempts"></div></section>
+<section class="card" id="errors"><div class="row"><h2>错题复测清单</h2><select id="reason" aria-label="筛选错因"><option value="">全部错因</option></select></div><div id="mistakes"></div></section>
+<footer>Exam Sprint　·　历史考查情况不代表未来命题概率</footer>
+</main>
+<script>
+"use strict";
+const D=/*DATA*/;
+const el=id=>document.getElementById(id),txt=(id,v)=>el(id).textContent=v;
+const safe=v=>String(v).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const sum=(list,f)=>list.reduce((a,x)=>a+f(x),0),pct=a=>Math.round(100*a.score/a.total);
+const fmt=n=>Number(n.toFixed(2)), topics=new Map(D.topics.map(t=>[t.id,t.name]));
+const empty=s=>'<div class="empty">'+s+'</div>';
+let metric="count", selected;
+function heat(){
+ const papers=D.papers.slice(-Number(el("range").value)), full=papers.filter(p=>p.complete);
+ txt("sample",papers.length+" 份试卷 · "+full.length+" 份完整卷纳入出现率 · 点击色块查看题号与出处");
+ if(!papers.length){el("grid").innerHTML=empty("暂无真题记录。补充试卷与题号后重新生成。"); el("source").hidden=true;return}
+ const matrix=D.topics.map(t=>papers.map(p=>{
+    const q=p.questions.filter(x=>x.topic===t.id);
+    const unknown=!q.length&&!p.complete||metric==="marks"&&q.some(x=>x.points===null);
+    return {q,p,t,n:unknown?null:metric==="count"?q.length:fmt(sum(q,x=>x.points))};
+ }));
+ const peak=Math.max(1,...matrix.flat().map(c=>c.n||0));
+ const bucket=n=>n===null?"missing":"c"+Math.ceil(n*4/peak);
+ let s="<table><thead><tr><th>课程考点</th>"+papers.map(p=>"<th>"+safe(p.id)+(p.complete?"":" *")+"</th>").join("")+"<th>出现率</th></tr></thead><tbody>";
+ matrix.forEach((row,i)=>{
+    const count=row.filter(c=>c.p.complete&&c.q.length).length;
+    s+="<tr><th scope='row'>"+safe(row[0].t.name)+"</th>";
+    row.forEach(({p,t,n},j)=>{
+       let value=n===null?"—":n+(!p.complete?"+":"");
+       s+='<td><button class="cell '+bucket(n)+'" data-i="'+i+'" data-j="'+j+'" aria-label="'+safe(t.name+" "+p.id+" "+value+(metric==="count"?" 题":" 分"))+'">'+value+'</button></td>';
+    });
+    s+='<td class="freq">'+(full.length?Math.round(100*count/full.length)+"%":"—")+"</td></tr>";
+ });
+ el("grid").innerHTML=s+"</tbody></table>";
+ el("legend").innerHTML="0 "+[0,1,2,3,4].map(i=>'<i class="c'+i+'"></i>').join("")+peak+(metric==="count"?" 题":" 分")+"　<i class='missing'></i> 未知"+(full.length!==papers.length?"　* 残卷，+ 为已知下限":"");
+ function inspect(button){
+    const i=+button.dataset.i,j=+button.dataset.j,{p,q,t}=matrix[i][j];
+    selected=[t.id,p.id];
+    el("grid").querySelectorAll(".cell").forEach(b=>{b.classList.toggle("selected",b===button);b.setAttribute("aria-pressed",String(b===button))});
+    el("source").innerHTML="<b>"+safe(t.name)+" · "+safe(p.id)+"</b>　"+safe(p.source)+
+       (q.length?"<ul>"+q.map(x=>"<li>"+safe(x.id)+"　"+safe(x.loc)+"　"+(x.points===null?"分值待核":x.points+" 分")+"</li>").join("")+"</ul>":"<br>"+(p.complete?"本卷未出现该考点。":"资料不全，无法判断。"));
+ }
+ let buttons=Array.from(el("grid").querySelectorAll(".cell"));
+ buttons.forEach(b=>b.onclick=()=>inspect(b));
+ const cell=b=>matrix[b.dataset.i][b.dataset.j];
+ inspect(buttons.find(b=>selected&&cell(b).t.id===selected[0]&&cell(b).p.id===selected[1])||buttons.find(b=>cell(b).q.length)||buttons[0]);
+}
+el("range").onchange=heat;
+el("units").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+ metric=b.dataset.unit;el("units").querySelectorAll("button").forEach(a=>a.classList.toggle("on",a===b));heat()
+});
+function progress(){
+ const done=D.tasks.filter(t=>t.done), all=sum(D.tasks,t=>t.minutes),used=sum(done,t=>t.minutes);
+ const rate=all?Math.round(100*used/all):0;
+ el("rate").innerHTML=(all?rate+"%":"—")+'<span class="unit">'+done.length+" / "+D.tasks.length+" 项</span>";
+ el("bar").style.width=rate+"%";
+ txt("duration","已完成 "+used+" 分钟，共 "+all+" 分钟");
+ txt("remain","剩余 "+(all-used)+" 分钟");
+}
+function tasks(){
+ const key="exam-sprint:"+JSON.stringify([D.course,D.snapshot,D.demo,D.tasks]);
+ try{
+  const saved=JSON.parse(localStorage.getItem(key));
+  if(Array.isArray(saved)&&saved.length===D.tasks.length&&saved.every(x=>typeof x==="boolean")) D.tasks.forEach((t,i)=>t.done=saved[i]);
+ }catch{}
+ el("tasks").innerHTML=D.tasks.map(t=>'<label class="task"><input type="checkbox" '+(t.done?"checked":"")+'><div><strong>'+safe(t.name)+'</strong><div class="small">'+safe(t.detail)+'</div></div><span class="minutes">'+t.minutes+' 分钟</span></label>').join("")||empty("暂无排期。");
+ txt("saved","勾选后可导出进度，交给 Agent 继续排期。");
+ el("tasks").querySelectorAll("input").forEach((b,i)=>b.onchange=()=>{
+   D.tasks[i].done=b.checked;progress();
+   try{localStorage.setItem(key,JSON.stringify(D.tasks.map(t=>t.done)));txt("saved","已在本机浏览器保存。跨设备请导出进度。")}
+   catch{txt("saved","当前浏览器不支持保存，请导出进度。")}
+ });
+ progress();
+}
+function scores(){
+ const a=D.attempts.slice(-8),v=a.map(pct),last=v.at(-1);
+ el("score").innerHTML=(a.length?last+"%":"—")+(D.target===null?"":'<span class="unit">目标 '+D.target+'%</span>');
+ txt("delta",a.length?safeLabel(a.at(-1)):"尚无已结算的练习");
+ function safeLabel(t){return t.id+" · "+t.score+" / "+t.total+" 分"}
+ if(a.length>1){
+   const xy=v.map((y,i)=>[5+130*i/(v.length-1),61-y*.55]);
+   el("spark").innerHTML='<svg viewBox="0 0 140 66" width="100%" height="100%" role="img" aria-label="近期得分率 '+v.join(", ")+'"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#99e6b0" stop-opacity=".42"/><stop offset="1" stop-color="#99e6b0" stop-opacity="0"/></linearGradient></defs><polygon points="5,66 '+xy.join(" ")+' 135,66" fill="url(#shade)"/><polyline fill="none" stroke="#aff2bd" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" points="'+xy.join(" ")+'"/>'+xy.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="#c7f9ca"><title>'+safe(safeLabel(a[i]))+"</title></circle>").join("")+"</svg>";
+ }
+ el("attempts").innerHTML=D.attempts.map(r=>'<div class="attempt"><b>'+safe(r.id)+'</b><div class="strip"><i style="width:'+pct(r)+'%"></i></div><div>'+r.score+"/"+r.total+" · "+pct(r)+"%</div></div>").join("")||empty("暂无成绩。");
+}
+function errors(){
+ const sorted=D.errors.slice().sort((a,b)=>b.lost-a.lost), lost=fmt(sum(sorted,e=>e.lost));
+ el("lost").innerHTML=lost+'<span class="unit">分 · '+sorted.length+" 个评分点</span>";
+ const reasons=Array.from(new Set(sorted.map(e=>e.reason)));
+ reasons.forEach(r=>el("reason").add(new Option(r,r)));
+ el("reasons").innerHTML=reasons.map(r=>{const n=fmt(sum(sorted.filter(e=>e.reason===r),e=>e.lost));return '<i title="'+safe(r)+" "+n+' 分" style="width:'+100*n/lost+'%"></i>'}).join("");
+ txt("priority",sorted.length?"单项失分最多 · "+topics.get(sorted[0].topic)+" −"+sorted[0].lost+" 分":"当前没有待复测记录");
+ function list(){
+  el("mistakes").innerHTML=sorted.filter(e=>!el("reason").value||e.reason===el("reason").value).map(e=>'<div class="error"><b>'+safe(topics.get(e.topic))+'</b><div class="small">'+safe(e.id)+'</div><span class="pill">'+safe(e.reason)+'</span><b class="loss">−'+e.lost+' 分</b><div>'+safe(e.fix)+"</div></div>").join("")||empty("没有待复测的错题。");
+ }
+ list();el("reason").onchange=list;
+}
+function view(v){
+ const h=v==="heat",r=v==="review";
+ document.body.dataset.view=v;
+ txt("heading",D.course+" · "+(h?"考点分布":r?"成绩与错题":"复习总览"));
+ document.title=el("heading").textContent+" | Exam Sprint";
+ txt("kicker",h?"EXAM ARCHIVE":D.snapshot);
+ el("nav").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.tab===v));
+ el("layout").hidden=r;el("cards").hidden=h;el("plan").hidden=h;el("errors").hidden=h;
+ el("history").hidden=!r;el("export").hidden=h;
+}
+el("badge").hidden=!D.demo;
+el("nav").hidden=D.historyOnly;
+el("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>view(b.dataset.tab));
+el("export").onclick=()=>{
+ const data={...D};delete data.historyOnly;
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="exam-sprint-progress.json";a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+};
+heat();
+if(!D.historyOnly){tasks();scores();errors()}
+view(D.historyOnly?"heat":"overview");
+</script>
+</html>
